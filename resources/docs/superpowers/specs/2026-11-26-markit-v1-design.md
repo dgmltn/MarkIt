@@ -36,6 +36,32 @@ Decided by Doug:
   beneath the crop frame. The spec's `ImageTransform` (crop rect plus 90 degree steps) therefore
   becomes a crop box with a centre, size and free rotation angle. The crop box always stays inside
   the picture, so an export never has empty corners.
+- **Crop commits:** the Crop tool has no Apply or Cancel. It keeps the standard top bar (close,
+  undo, redo, Share), and each finished crop action (a frame drag, a two-finger gesture, Rotate,
+  Flip, Reset, an aspect chip that changes the box) is one undo step. Leaving the tool keeps the
+  crop. This overrides the spec's Crop top bar (Cancel / "Crop" / Apply).
+- **No callouts:** stickers are emoji only. The spec's and the Stickers screen's Callouts section
+  (numbered, check, cross and speech badges) is removed. A stored edit from an earlier build that
+  holds a callout cannot be read, so it is deleted and the app starts fresh.
+- **Sticker panel:** below the search field, a Recent row (the last 7 distinct emoji placed from
+  the panel, most recent first, kept across launches on the device) shows while the search is
+  blank, then the Emoji grid.
+- **Typed emoji and related search:** any emoji typed or pasted into the search field shows first
+  under "From your keyboard" and can be placed, even when it is not in the bundled list. Search
+  matches emoji names and their English CLDR keywords; a search of only emoji shows a Related
+  section of emoji sharing keywords with them.
+- **Sticker outline tray:** the outline colours are the standard colour row of the other trays
+  (the full palette plus the custom swatch). The Outline toggle is gone: the left end of the width
+  slider is a "no outline" stop, shown by a slashed-circle icon, with a haptic tick on entering
+  and leaving it. The colour row is dimmed and disabled while there is no outline. This overrides
+  the spec's Outline toggle and four outline colours (section 5.6).
+- **Cold start after a finished edit:** a launcher start of a new task (not a recreation after
+  process death) does not reopen the stored edit when it was shared, saved to Photos or copied and
+  has not changed since: the stored edit is forgotten and the picker opens. An edit with changes
+  since its last export, or never exported, is restored as before. A share counts as an export
+  for this rule only once a target is picked in the share sheet; backing out of it does not. A
+  restore after process death always brings the edit back, and an exported, unchanged one starts
+  with nothing to discard.
 - **Milestones:** work stops for Doug to try the app at three points: drawing works, editing works,
   export and share work. Debug builds may be installed on the connected device.
 
@@ -52,7 +78,8 @@ Claude's calls (not yet contradicted):
 - **Custom colour:** a simple HSV picker in a dialog.
 - **Close button:** behaves like hardware back at the root: asks to discard if there are unsaved
   edits, then finishes the activity.
-- **Emoji search:** a bundled name list of the Unicode emoji set, searched by substring.
+- **Emoji search:** a bundled list of the Unicode emoji set with names and CLDR keywords,
+  searched by substring.
 - **Orientation:** portrait-locked in v1.
 - **Versions:** latest stable, pinned from live registry metadata. SDK levels and JDK version in
   `gradle.properties`.

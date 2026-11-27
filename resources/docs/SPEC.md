@@ -1,5 +1,7 @@
 # MarkIt: Product and Engineering Spec
 
+> `resources/docs/superpowers/specs/2026-11-26-markit-v1-design.md` overrides this spec where they differ, including its crop (Cancel/Apply), callouts, Outline toggle and "no floating bar for text" sections.
+
 A simple Android app for quickly marking up a photo you just shot and sharing it. It is an editor only. There is no gallery, grid, library or organizer.
 
 Design reference (Claude Design canvas, 9 screens): https://claude.ai/artifact/E96Kr93GN2Lc4HfjNjQgN7
