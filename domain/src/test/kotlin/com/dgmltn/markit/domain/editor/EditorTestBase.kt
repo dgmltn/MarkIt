@@ -132,4 +132,11 @@ internal abstract class EditorTestBase {
             .single { it.kind == kind }
             .position
     }
+
+    protected fun EditorState.showsBendHandle(): Boolean {
+        val selected = mark(checkNotNull(selection))
+        return selectionHandles(selected, measurer, imagePxPerDp, showBend).any {
+            it.kind == HandleKind.ArrowBend
+        }
+    }
 }

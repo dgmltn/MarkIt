@@ -58,8 +58,15 @@ internal class ShareReducerTest : EditorTestBase() {
     }
 
     @Test
-    fun choosingAShareTargetLeavesTheDocumentAsItWas() {
+    fun choosingAShareTargetMarksTheDocumentClean() {
         val dirty = exported().copy(cleanDocument = document(marks = emptyList()))
+
+        assertFalse(reduce(dirty, EditorIntent.ShareTargetChosen).isDirty)
+    }
+
+    @Test
+    fun aShareTargetChosenWithNoExportLeavesTheDocumentAsItWas() {
+        val dirty = opened().copy(cleanDocument = document(marks = emptyList()))
 
         assertEquals(dirty, reduce(dirty, EditorIntent.ShareTargetChosen))
     }
@@ -161,17 +168,18 @@ internal class ShareReducerTest : EditorTestBase() {
     }
 
     @Test
-    fun sharingMarksTheDocumentClean() {
+    fun openingTheSystemShareSheetLeavesTheDocumentDirty() {
         val edited = initial().drag(emptyPoint, Point(700f, 700f), Point(600f, 700f))
 
-        val shared =
+        val sharing =
             edited.apply(
                 EditorIntent.OpenShare,
                 EditorIntent.ExportFinished(true),
                 EditorIntent.ShareNow,
             )
 
-        assertFalse(shared.isDirty)
+        assertTrue(sharing.isDirty)
+        assertFalse(reduce(sharing, EditorIntent.ShareTargetChosen).isDirty)
     }
 
     @Test

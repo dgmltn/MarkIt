@@ -92,6 +92,7 @@ data class EditorState(
     val crop: CropSession? = null,
     val editingText: MarkId? = null,
     val sheet: Sheet? = null,
+    /** Curve is showing the bend handle of the selected arrow while it is straight. */
     val showBend: Boolean = false,
     val hint: Hint? = null,
     val seenHints: Set<Hint> = emptySet(),

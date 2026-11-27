@@ -8,7 +8,7 @@ import com.dgmltn.markit.domain.ports.TextMeasurer
 /**
  * Any text edit in progress finishes first, unless [intent] is one that edits it; Delete drops it
  * instead, so deleting the edited text is at most one step. A change to the committed document
- * drops the export.
+ * drops the export, and a change of selection hides a bend handle that Curve showed.
  */
 fun reduce(
     state: EditorState,
@@ -22,8 +22,14 @@ fun reduce(
             intent == EditorIntent.Delete -> state.dropTextEdit()
             else -> state.settleTextEdit().withShareResetIfEdited(state)
         }
-    return settled.applyIntent(intent, measurer, newId).withShareResetIfEdited(settled)
+    return settled
+        .applyIntent(intent, measurer, newId)
+        .withShareResetIfEdited(settled)
+        .withBendHiddenIfReselected(state)
 }
+
+private fun EditorState.withBendHiddenIfReselected(before: EditorState): EditorState =
+    if (selection != before.selection) copy(showBend = false) else this
 
 private val EditorIntent.continuesTextEdit: Boolean
     get() =
@@ -67,7 +73,7 @@ private fun EditorState.applyIntent(
             EditorIntent.Duplicate -> duplicate(measurer, newId)
             EditorIntent.BringToFront -> bringToFront()
             EditorIntent.Delete -> delete()
-            EditorIntent.ToggleCurve -> copy(showBend = !showBend)
+            EditorIntent.ToggleCurve -> toggleCurve()
             EditorIntent.CycleHead -> cycleHead()
             EditorIntent.FlipSticker -> flipSticker()
             is EditorIntent.SetTextStyle -> setTextStyle(intent.kind)

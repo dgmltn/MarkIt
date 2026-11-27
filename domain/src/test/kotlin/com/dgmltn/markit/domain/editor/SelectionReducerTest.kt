@@ -314,6 +314,38 @@ internal class SelectionReducerTest : EditorTestBase() {
     }
 
     @Test
+    fun doubleTappingAShownBendHandleOnAStraightArrowHidesItWithoutAStep() {
+        val shown =
+            initial()
+                .apply(
+                    EditorIntent.Tap(arrowShaft),
+                    EditorIntent.CycleHead,
+                    EditorIntent.Undo,
+                    EditorIntent.ToggleCurve,
+                )
+        assertTrue(shown.history.canRedo)
+        assertTrue(shown.showsBendHandle())
+
+        val hidden = reduce(shown, EditorIntent.DoubleTap(arrowMidpoint(arrow)))
+
+        assertFalse(hidden.showsBendHandle())
+        assertFalse(hidden.curveActive(hidden.mark(arrow)))
+        assertEquals(shown.history, hidden.history)
+    }
+
+    @Test
+    fun undoingABendThatCurveStartedKeepsTheHandleShown() {
+        val curving = initial().apply(EditorIntent.Tap(arrowShaft), EditorIntent.ToggleCurve)
+        val bent = curving.drag(arrowMidpoint(arrow), Point(200f, 100f))
+
+        val undone = reduce(bent, EditorIntent.Undo)
+
+        assertNull(undone.mark(arrow).bend)
+        assertTrue(undone.curveActive(undone.mark(arrow)))
+        assertTrue(undone.showsBendHandle())
+    }
+
+    @Test
     fun draggingTheBendHandleCurvesTheArrowThroughTheFinger() {
         val curving = initial().apply(EditorIntent.Tap(arrowShaft), EditorIntent.ToggleCurve)
         assertTrue(curving.showBend)
@@ -340,10 +372,83 @@ internal class SelectionReducerTest : EditorTestBase() {
     }
 
     @Test
-    fun toggleCurveFlipsTheBendHandleVisibility() {
-        val state = initial().apply(EditorIntent.ToggleCurve, EditorIntent.ToggleCurve)
+    fun curveOnABentArrowStraightensItAsOneUndoStep() {
+        val bentArrow = arrow.copy(bend = Point(200f, 50f))
+        val selected =
+            initial(document = document(marks = listOf(bentArrow)))
+                .apply(EditorIntent.Tap(arrowMidpoint(bentArrow)))
 
-        assertFalse(state.showBend)
+        val straight = reduce(selected, EditorIntent.ToggleCurve)
+
+        assertNull(straight.mark(bentArrow).bend)
+        assertEquals(selected.history.past.size + 1, straight.history.past.size)
+        assertFalse(straight.curveActive(straight.mark(bentArrow)))
+        assertFalse(straight.showsBendHandle())
+
+        val undone = reduce(straight, EditorIntent.Undo)
+
+        assertEquals(bentArrow.bend, undone.mark(bentArrow).bend)
+        assertTrue(undone.curveActive(undone.mark(bentArrow)))
+        assertTrue(undone.showsBendHandle())
+    }
+
+    @Test
+    fun curveOnAStraightArrowShowsAndHidesTheBendHandleWithoutAStep() {
+        val selected = reduce(initial(), EditorIntent.Tap(arrowShaft))
+        assertFalse(selected.curveActive(selected.mark(arrow)))
+        assertFalse(selected.showsBendHandle())
+
+        val shown = reduce(selected, EditorIntent.ToggleCurve)
+
+        assertTrue(shown.curveActive(shown.mark(arrow)))
+        assertTrue(shown.showsBendHandle())
+        assertEquals(selected.history, shown.history)
+
+        val hidden = reduce(shown, EditorIntent.ToggleCurve)
+
+        assertFalse(hidden.curveActive(hidden.mark(arrow)))
+        assertFalse(hidden.showsBendHandle())
+        assertEquals(selected.history, hidden.history)
+    }
+
+    @Test
+    fun anotherArrowSelectedShowsItsOwnCurveState() {
+        val straightArrow =
+            arrow.copy(id = MarkId("straight"), start = Point(600f, 700f), end = Point(900f, 700f))
+        val bentArrow =
+            arrow.copy(
+                id = MarkId("bent"),
+                start = Point(600f, 100f),
+                end = Point(900f, 100f),
+                bend = Point(750f, 20f),
+            )
+        val curving =
+            initial(document = document(marks = listOf(arrow, straightArrow, bentArrow)))
+                .apply(EditorIntent.Tap(arrowShaft), EditorIntent.ToggleCurve)
+        assertTrue(curving.showsBendHandle())
+
+        val other = reduce(curving, EditorIntent.Tap(Point(750f, 700f)))
+        assertEquals(straightArrow.id, other.selection)
+        assertFalse(other.curveActive(other.mark(straightArrow)))
+        assertFalse(other.showsBendHandle())
+
+        val bent = reduce(curving, EditorIntent.Tap(arrowMidpoint(bentArrow)))
+        assertEquals(bentArrow.id, bent.selection)
+        assertTrue(bent.curveActive(bent.mark(bentArrow)))
+        assertTrue(bent.showsBendHandle())
+
+        val again = curving.apply(EditorIntent.Deselect, EditorIntent.Tap(arrowShaft))
+        assertFalse(again.curveActive(again.mark(arrow)))
+        assertFalse(again.showsBendHandle())
+    }
+
+    @Test
+    fun curveWithNoArrowSelectedChangesNothing() {
+        val arrowTool = initial(Tool.Arrow)
+        val squareSelected = reduce(initial(), EditorIntent.Tap(squareEdge))
+
+        assertEquals(arrowTool, reduce(arrowTool, EditorIntent.ToggleCurve))
+        assertEquals(squareSelected, reduce(squareSelected, EditorIntent.ToggleCurve))
     }
 
     @Test

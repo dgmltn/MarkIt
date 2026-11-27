@@ -106,6 +106,22 @@ internal class EditorViewModelLeftoverTest : EditorViewModelTestBase() {
         }
 
     @Test
+    fun aPhotoPickedAfterDiscardingReleasesThePhotoWaitingSince() =
+        runTest(dispatcher) {
+            val access = FakePhotoAccess()
+            val vm = openedViewModel(access = access)
+            drawStroke(vm)
+            vm.discardForPick()
+            vm.receive(other)
+
+            vm.open(third)
+            runCurrent()
+
+            assertEquals(third, vm.editor.document.source)
+            assertEquals(listOf(other, ref), access.released)
+        }
+
+    @Test
     fun anOpenPhotoHandedOverAgainKeepsItsAccessWhenAnotherReplacesIt() =
         runTest(dispatcher) {
             val access = FakePhotoAccess()

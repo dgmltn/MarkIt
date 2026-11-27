@@ -1,5 +1,9 @@
 package com.dgmltn.markit.app
 
+import co.touchlab.kermit.LogWriter
+import co.touchlab.kermit.Logger
+import co.touchlab.kermit.Severity
+import co.touchlab.kermit.platformLogWriter
 import com.dgmltn.markit.domain.editor.ActionStatus
 import com.dgmltn.markit.domain.editor.EditorIntent
 import com.dgmltn.markit.domain.editor.ShareState
@@ -14,6 +18,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.advanceTimeBy
@@ -81,7 +86,8 @@ internal class EditorViewModelShareTest : EditorViewModelTestBase() {
         runTest(dispatcher) {
             val gate = CompletableDeferred<Unit>()
             val exporter = FakeExporter { gate.await().let { _ -> exportedImage(it) } }
-            val vm = openedViewModel(ports = SharePorts(exporter = exporter))
+            val sharer = FakeSharer()
+            val vm = openedViewModel(ports = SharePorts(exporter = exporter, sharer = sharer))
             vm.onIntent(EditorIntent.OpenShare)
             runCurrent()
             vm.onIntent(EditorIntent.DismissSheet)
@@ -95,6 +101,8 @@ internal class EditorViewModelShareTest : EditorViewModelTestBase() {
             assertEquals(ActionStatus.Done, vm.editor.share.export)
             assertEquals(2, exporter.rendered.size)
             vm.onIntent(EditorIntent.ShareNow)
+            sharer.choose()
+            runCurrent()
             assertFalse(vm.editor.isDirty)
         }
 
@@ -119,6 +127,47 @@ internal class EditorViewModelShareTest : EditorViewModelTestBase() {
 
             assertEquals(ActionStatus.Done, vm.editor.share.export)
             assertEquals(2, exporter.rendered.size)
+        }
+
+    @Test
+    fun anUnexpectedExportFailureFailsTheExportAndRetryRendersAgain() =
+        runTest(dispatcher) {
+            var fail = true
+            val exporter = FakeExporter {
+                if (fail) error("Broken")
+                exportedImage(it)
+            }
+            val vm = openedViewModel(ports = SharePorts(exporter = exporter))
+
+            vm.onIntent(EditorIntent.OpenShare)
+            runCurrent()
+            assertEquals(ActionStatus.Failed, vm.editor.share.export)
+            assertFalse(vm.editor.share.sourceUnreadable)
+
+            fail = false
+            vm.onIntent(EditorIntent.RetryExport)
+            runCurrent()
+
+            assertEquals(ActionStatus.Done, vm.editor.share.export)
+        }
+
+    @Test
+    fun anExportCancelledInTheExporterNeitherFailsNorLogsAFailure() =
+        runTest(dispatcher) {
+            val logs = RecordingLogWriter()
+            Logger.setLogWriters(logs)
+            try {
+                val exporter = FakeExporter { throw CancellationException("Stopped") }
+                val vm = openedViewModel(ports = SharePorts(exporter = exporter))
+
+                vm.onIntent(EditorIntent.OpenShare)
+                runCurrent()
+
+                assertEquals(ActionStatus.Working, vm.editor.share.export)
+                assertEquals(emptyList(), logs.failures)
+            } finally {
+                Logger.setLogWriters(platformLogWriter())
+            }
         }
 
     @Test
@@ -211,16 +260,75 @@ internal class EditorViewModelShareTest : EditorViewModelTestBase() {
         }
 
     @Test
-    fun sharingSendsTheExportAndMakesTheDocumentClean() =
+    fun sharingSendsTheExportAndAPickedTargetMakesTheDocumentClean() =
         runTest(dispatcher) {
+            val store = FakeDocumentStore()
             val sharer = FakeSharer()
-            val vm = openedViewModel(ports = SharePorts(sharer = sharer))
+            val vm = openedViewModel(store, SharePorts(sharer = sharer))
             drawStroke(vm)
 
             share(vm, EditorIntent.ShareNow)
 
             assertEquals(listOf(exportedImage(vm.editor.document)), sharer.shared)
+            assertTrue(vm.editor.isDirty)
+
+            sharer.choose()
+            runCurrent()
+
             assertFalse(vm.editor.isDirty)
+            assertEquals(true, store.stored()?.exported)
+        }
+
+    @Test
+    fun backingOutOfTheSystemShareSheetLeavesTheDocumentDirty() =
+        runTest(dispatcher) {
+            val store = FakeDocumentStore()
+            val vm = openedViewModel(store)
+            drawStroke(vm)
+
+            share(vm, EditorIntent.ShareNow)
+            vm.onIntent(EditorIntent.DismissSheet)
+            runCurrent()
+
+            assertTrue(vm.editor.isDirty)
+            assertEquals(false, store.stored()?.exported)
+        }
+
+    @Test
+    fun aShareTargetChosenWithNoSystemShareSheetOpenedLeavesTheDocumentDirty() =
+        runTest(dispatcher) {
+            val store = FakeDocumentStore()
+            val sharer = FakeSharer()
+            val vm = openedViewModel(store, SharePorts(sharer = sharer))
+            drawStroke(vm)
+            vm.onIntent(EditorIntent.OpenShare)
+            runCurrent()
+
+            sharer.choose()
+            runCurrent()
+
+            assertTrue(vm.editor.isDirty)
+            assertEquals(false, store.stored()?.exported)
+        }
+
+    @Test
+    fun aShareTargetChosenAfterAnEditLeavesTheEditDirty() =
+        runTest(dispatcher) {
+            val store = FakeDocumentStore()
+            val sharer = FakeSharer()
+            val vm = openedViewModel(store, SharePorts(sharer = sharer))
+            drawStroke(vm)
+            share(vm, EditorIntent.ShareNow)
+            vm.onIntent(EditorIntent.DismissSheet)
+            drawStroke(vm)
+            vm.onIntent(EditorIntent.OpenShare)
+            runCurrent()
+
+            sharer.choose()
+            runCurrent()
+
+            assertTrue(vm.editor.isDirty)
+            assertEquals(false, store.stored()?.exported)
         }
 
     @Test
@@ -346,4 +454,13 @@ internal class EditorViewModelShareTest : EditorViewModelTestBase() {
                 sent,
             )
         }
+}
+
+/** Keeps every warning or error logged. */
+private class RecordingLogWriter : LogWriter() {
+    val failures = mutableListOf<String>()
+
+    override fun log(severity: Severity, message: String, tag: String, throwable: Throwable?) {
+        if (severity >= Severity.Warn) failures += "$tag: $message"
+    }
 }

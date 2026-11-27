@@ -70,7 +70,7 @@ internal fun EditorState.doubleTap(
         crop != null -> this
         selected is ArrowMark &&
             handleAt(selected, point, measurer)?.kind == HandleKind.ArrowBend ->
-            commitMark(selected.copy(bend = null))
+            straighten(selected)
         hit is TextMark -> select(hit).startTextEdit(hit.id)
         else -> tap(point, measurer, newId)
     }

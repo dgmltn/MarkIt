@@ -2,6 +2,7 @@ package com.dgmltn.markit.domain.editor
 
 import com.dgmltn.markit.domain.geometry.Point
 import com.dgmltn.markit.domain.marks.HandleKind
+import com.dgmltn.markit.domain.marks.arrowMidpoint
 import com.dgmltn.markit.domain.model.StickerContent
 import com.dgmltn.markit.domain.model.TextStyleKind
 import kotlin.test.Test
@@ -19,6 +20,8 @@ internal class UndoCoverageTest : EditorTestBase() {
     private val arrowShaft = Point(200f, 150f)
     private val selectSquare = listOf(EditorIntent.Tap(squareEdge))
     private val selectArrow = listOf(EditorIntent.Tap(arrowShaft))
+    private val selectBentArrow =
+        selectArrow + EditorIntent.ToggleCurve + dragIntents(arrowMidpoint(arrow), Point(200f, 90f))
     private val selectText = listOf(EditorIntent.Tap(text.transform.translation))
     private val selectSticker = listOf(EditorIntent.Tap(sticker.transform.translation))
 
@@ -45,6 +48,7 @@ internal class UndoCoverageTest : EditorTestBase() {
             Case("bend", selectArrow + EditorIntent.ToggleCurve) {
                 dragIntents(it.handle(HandleKind.ArrowBend), Point(200f, 90f))
             },
+            Case("straighten", selectBentArrow) { listOf(EditorIntent.ToggleCurve) },
             Case("arrow end", selectArrow) { dragIntents(arrow.end, Point(320f, 260f)) },
             Case("head", selectArrow) { listOf(EditorIntent.CycleHead) },
             Case("flip", selectSticker) { listOf(EditorIntent.FlipSticker) },

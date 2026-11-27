@@ -59,9 +59,20 @@ Decided by Doug:
   process death) does not reopen the stored edit when it was shared, saved to Photos or copied and
   has not changed since: the stored edit is forgotten and the picker opens. An edit with changes
   since its last export, or never exported, is restored as before. A share counts as an export
-  for this rule only once a target is picked in the share sheet; backing out of it does not. A
+  for this rule only once a target is picked in the share sheet; backing out of it does not. The
+  same holds in the editor: a share marks the edit clean, so Close no longer asks "Discard
+  changes?", only once a target is picked; Save and Copy mark it clean when they succeed. A
   restore after process death always brings the edit back, and an exported, unchanged one starts
   with nothing to discard.
+- **Curve straightens:** Curve, in the floating bar of a selected arrow, is lit exactly when the
+  bend handle shows. On a bent arrow it is lit, and tapping it straightens the arrow as one undo
+  step; on a straight arrow it shows or hides the bend handle without an undo step. Undoing a bend
+  made after Curve showed the handle leaves the arrow straight with the handle still shown and
+  Curve lit. Double-tapping the bend handle straightens the arrow and hides the handle; on a
+  straight arrow that is no undo step. Each arrow
+  selected shows its own state: a newly selected straight arrow is unlit with no bend handle. With
+  no arrow selected there is no Curve control (the Arrow screen shows none), so there is no
+  tool-level Curve setting and new arrows are always straight.
 - **Milestones:** work stops for Doug to try the app at three points: drawing works, editing works,
   export and share work. Debug builds may be installed on the connected device.
 

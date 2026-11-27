@@ -2,7 +2,8 @@ package com.dgmltn.markit.domain.editor
 
 /**
  * Save and Copy wait for the export. A result arriving for an action that is no longer working,
- * because the document changed meanwhile, is dropped.
+ * because the document changed meanwhile, is dropped. Opening the system share sheet leaves the
+ * document dirty; it is marked clean only once a target is picked there.
  */
 internal fun EditorState.shareIntent(intent: EditorIntent.ShareIntent): EditorState =
     when (intent) {
@@ -12,10 +13,8 @@ internal fun EditorState.shareIntent(intent: EditorIntent.ShareIntent): EditorSt
             withShare {
                 if (export == ActionStatus.Failed) copy(export = ActionStatus.Working) else this
             }
-        EditorIntent.ShareNow,
-        EditorIntent.ShareTargetChosen ->
-            if (intent == SharingMarksClean && share.export == ActionStatus.Done) markedClean()
-            else this
+        EditorIntent.ShareNow -> this
+        EditorIntent.ShareTargetChosen -> if (share.isExported) markedClean() else this
         EditorIntent.SaveToPhotos -> withShare { copy(save = save.startedIf(isExported)) }
         is EditorIntent.SaveFinished -> actionFinished(share.save, intent.ok) { copy(save = it) }
         EditorIntent.SaveFeedbackEnded -> withShare { copy(save = save.withoutDone()) }
@@ -23,12 +22,6 @@ internal fun EditorState.shareIntent(intent: EditorIntent.ShareIntent): EditorSt
         is EditorIntent.CopyFinished -> actionFinished(share.copy, intent.ok) { copy(copy = it) }
         EditorIntent.CopyFeedbackEnded -> withShare { copy(copy = copy.withoutDone()) }
     }
-
-/**
- * The share intent that marks the document clean in memory: sharing counts as soon as the system
- * share sheet opens. [EditorIntent.ShareTargetChosen] would count it only once a target is picked.
- */
-private val SharingMarksClean: EditorIntent.ShareIntent = EditorIntent.ShareNow
 
 /** A changed committed document makes any export, save or copy stale. */
 internal fun EditorState.withShareResetIfEdited(before: EditorState): EditorState =

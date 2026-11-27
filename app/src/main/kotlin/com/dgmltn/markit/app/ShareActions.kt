@@ -1,6 +1,7 @@
 package com.dgmltn.markit.app
 
 import co.touchlab.kermit.Logger
+import com.dgmltn.markit.data.redacted
 import com.dgmltn.markit.domain.editor.ActionStatus
 import com.dgmltn.markit.domain.editor.EditorIntent
 import com.dgmltn.markit.domain.editor.EditorState
@@ -14,6 +15,7 @@ import com.dgmltn.markit.domain.ports.ImageSharer
 import com.dgmltn.markit.domain.ports.ImageUnreadableException
 import com.dgmltn.markit.domain.ports.SavedUri
 import java.io.IOException
+import kotlin.coroutines.cancellation.CancellationException
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -147,15 +149,34 @@ class ShareActions(
 /** [image] is null when the export failed; [finished] reports how it ended. */
 private class Rendered(val image: ExportedImage?, val finished: EditorIntent.ExportFinished)
 
-private suspend fun ImageExporter.rendered(document: EditorDocument): Rendered =
-    try {
-        Rendered(render(document), EditorIntent.ExportFinished(true))
-    } catch (e: ExportFailedException) {
-        log.e(e) { "Could not export the photo" }
-        Rendered(null, EditorIntent.ExportFinished(false))
-    } catch (e: ImageUnreadableException) {
-        log.w(e) { "The photo could not be read for export" }
-        Rendered(null, EditorIntent.ExportFinished(false, sourceUnreadable = e.permanent))
+/** Any exception other than cancellation ends the export as failed, so Retry can try again. */
+private suspend fun ImageExporter.rendered(document: EditorDocument): Rendered {
+    val image = runCatching {
+        render(document)
+    }
+        .getOrElse {
+            return failedRender(it)
+        }
+    return Rendered(image, EditorIntent.ExportFinished(true))
+}
+
+/** Cancellation and anything that is not an [Exception], such as an [Error], go on. */
+private fun failedRender(failure: Throwable): Rendered =
+    when (failure) {
+        is CancellationException,
+        !is Exception -> throw failure
+        is ExportFailedException -> {
+            log.e(failure) { "Could not export the photo" }
+            Rendered(null, EditorIntent.ExportFinished(false))
+        }
+        is ImageUnreadableException -> {
+            log.w(failure) { "The photo could not be read for export" }
+            Rendered(null, EditorIntent.ExportFinished(false, sourceUnreadable = failure.permanent))
+        }
+        else -> {
+            log.e(redacted(failure)) { "The export failed unexpectedly" }
+            Rendered(null, EditorIntent.ExportFinished(false))
+        }
     }
 
 /** Below API 29 a missing storage permission can surface as a [SecurityException]. */

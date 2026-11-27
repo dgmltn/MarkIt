@@ -152,7 +152,7 @@ class EditorViewModel(
      * replaced only after [discardForPick] or [acceptIncoming]; until then [ref] waits to be asked
      * about, as in [receive]. So the stored edit [ref] replaces was given up or had nothing
      * unsaved, and it is forgotten even when [ref] cannot be opened. A photo still loading for an
-     * earlier call is let go.
+     * earlier call, or waiting to be asked about, is let go.
      */
     fun open(ref: ImageRef) {
         val current = _state.value
@@ -162,6 +162,7 @@ class EditorViewModel(
             _state.value = asking
             return
         }
+        current.incomingReplacedBy(ref)?.let(access::release)
         discarded = null
         loading?.takeIf { it != ref && loadJob?.isActive == true }?.let(access::release)
         loadJob?.cancel()
@@ -270,12 +271,14 @@ class EditorViewModel(
     }
 
     /**
-     * [EditorIntent.ShareNow] is taken in only once the system share sheet has opened. A finished
-     * save or copy, or a target picked in the share sheet, stores the unchanged edit as exported.
+     * [EditorIntent.ShareNow] is taken in only once the system share sheet has opened, and
+     * [EditorIntent.ShareTargetChosen] only for the unchanged document that sheet was opened for. A
+     * finished save or copy, or a target picked in the share sheet, stores the unchanged edit as
+     * exported.
      */
     fun onIntent(intent: EditorIntent) {
         val editing = _state.value as? ScreenState.Editing ?: return
-        if (intent == EditorIntent.ShareNow && !shareActions.share(editing.editor)) return
+        if (!shareActions.takesIn(intent, editing.editor)) return
         val next = reduce(editing.editor, intent, measurer) { newId() }
         _state.value = editing.copy(editor = next)
         val committed = next.history.present
@@ -284,9 +287,7 @@ class EditorViewModel(
             documents.save(committed, exported = committed == exported)
             shareActions.documentChanged()
         } else if (
-            next.savedOrCopiedSince(editing.editor) ||
-                (intent == EditorIntent.ShareTargetChosen &&
-                    shareActions.sharedDocument == committed)
+            next.savedOrCopiedSince(editing.editor) || intent == EditorIntent.ShareTargetChosen
         ) {
             exported = committed
             documents.save(committed, exported = true)
@@ -297,6 +298,17 @@ class EditorViewModel(
         }
     }
 }
+
+/**
+ * Whether [editor] takes in [intent]: a share only once the system share sheet has opened, and a
+ * picked target only for the unchanged document that sheet was opened for.
+ */
+private fun ShareActions.takesIn(intent: EditorIntent, editor: EditorState): Boolean =
+    when (intent) {
+        EditorIntent.ShareNow -> share(editor)
+        EditorIntent.ShareTargetChosen -> sharedDocument == editor.history.present
+        else -> true
+    }
 
 /** The photo shown or failing to open. */
 private val ScreenState.photo: ImageRef?

@@ -19,7 +19,7 @@ internal inline fun <T> undoneOnFailure(undo: () -> Unit, block: () -> T): T {
  * for a platform exception often carry the photo's URI or a file path. It is what the app keeps as
  * a cause and what reaches the log.
  */
-internal fun redacted(failure: Throwable): Throwable = RedactedException(failure, MAX_CAUSES)
+fun redacted(failure: Throwable): Throwable = RedactedException(failure, MAX_CAUSES)
 
 private class RedactedException(original: Throwable, causesLeft: Int) :
     Exception(
