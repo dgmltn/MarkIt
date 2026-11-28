@@ -46,7 +46,8 @@ Tapping Share opens the share sheet (`Sheet.Share`) and starts one export of the
 
 ## Build
 
-- Versions of libraries and plugins live only in `gradle/libs.versions.toml`. SDK levels and the JDK version live in `gradle.properties` (`markit.*`).
+- Versions of libraries and plugins live only in `gradle/libs.versions.toml`. SDK levels, the JDK version and the app's version name and code live in `gradle.properties` (`markit.*`).
+- Release builds are signed only when the release workflow supplies a keystore through the environment; every other release build comes out unsigned. [RELEASES.md](RELEASES.md) describes the workflow.
 - `scripts/latest-versions.sh` prints the newest stable release of every dependency from the live registries.
 - Gradle runs on JDK 17 (pinned in `gradle/gradle-daemon-jvm.properties`) because detekt 1.23.8 does not run on JDK 25. Code compiles with the same JDK 17 toolchain.
 - `:app`'s `check` runs `verifyReleaseManifestPermissions`, which fails unless the merged release manifest requests exactly `WRITE_EXTERNAL_STORAGE` (capped at API 28) and the app's own `DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`.

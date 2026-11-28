@@ -34,9 +34,13 @@ re-encoded from pixels, so it carries no location, camera or other metadata from
 - Nothing is written to shared storage unless you tap Save to Photos, which writes to
   `Pictures/MarkIt`.
 
-## Build and install
+## Install
 
-There is no published release yet; build it from source.
+Download the APK from the [latest release](https://github.com/dgmltn/MarkIt/releases/latest) and
+open it on a phone running Android 8.0 or newer. Android will ask you to allow installs from your
+browser or file manager the first time.
+
+## Building
 
 Requirements:
 
@@ -82,6 +86,7 @@ Other documents:
   decisions that override parts of the spec
 - [resources/docs/KNOWN-ISSUES.md](resources/docs/KNOWN-ISSUES.md): known issues and what has
   never been run on a device
+- [RELEASES.md](RELEASES.md): how a release is made
 
 ## Status
 
@@ -91,4 +96,6 @@ very large photos on mid-range phones, tablets and the minified release build ar
 
 ## License
 
-No license has been chosen yet.
+MarkIt is open source under the [Apache License 2.0](LICENSE). The bundled emoji names and
+keywords come from Unicode's data files, under the
+[Unicode License v3](https://www.unicode.org/license.txt).
