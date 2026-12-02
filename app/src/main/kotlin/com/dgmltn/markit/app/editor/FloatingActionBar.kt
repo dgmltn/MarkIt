@@ -141,7 +141,7 @@ private fun Preview_FloatingActionBar_Shape() {
     MarkItPreview {
         FloatingActionBar(
             persistentListOf(
-                BarAction(MarkItIcons.Fill, "Fill", {}, enabled = false),
+                BarAction(MarkItIcons.CoverLine, "Line only", {}, enabled = false),
                 BarAction(MarkItIcons.Duplicate, "Duplicate", {}),
                 BarAction(MarkItIcons.BringToFront, "Bring to front", {}),
                 BarAction(MarkItIcons.Trash, "Delete", {}),

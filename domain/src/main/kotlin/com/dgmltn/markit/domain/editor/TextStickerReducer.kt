@@ -86,7 +86,7 @@ internal fun EditorState.dropTextEdit(): EditorState {
 }
 
 internal fun EditorState.recolourEditedText(color: ArgbColor): EditorState {
-    val style = styles.getValue(Tool.Text).copy(color = color)
+    val style = styles.getValue(Tool.Text).edited { it.copy(color = color) }
     return copy(styles = styles + (Tool.Text to style)).editLiveText { it.copy(color = color) }
 }
 

@@ -1,22 +1,37 @@
 package com.dgmltn.markit.domain.editor
 
 import com.dgmltn.markit.domain.geometry.Point
-import com.dgmltn.markit.domain.marks.isRoughlyClosed
+import com.dgmltn.markit.domain.marks.encloses
 import com.dgmltn.markit.domain.model.ArrowHead
 import com.dgmltn.markit.domain.model.ArrowMark
+import com.dgmltn.markit.domain.model.Cover
 import com.dgmltn.markit.domain.model.EditorDocument
 import com.dgmltn.markit.domain.model.Mark
 import com.dgmltn.markit.domain.model.MarkId
 import com.dgmltn.markit.domain.model.StickerMark
 import com.dgmltn.markit.domain.model.StrokeMark
 import com.dgmltn.markit.domain.model.TextMark
+import com.dgmltn.markit.domain.model.cover
+import com.dgmltn.markit.domain.model.withCover
 import com.dgmltn.markit.domain.ports.TextMeasurer
 
 private const val DUPLICATE_OFFSET_DP = 16f
 
-internal fun EditorState.toggleFill(): EditorState {
-    val stroke = (selectedMark as? StrokeMark)?.takeIf { isRoughlyClosed(it.points) } ?: return this
-    return commitMark(stroke.copy(fill = !stroke.fill))
+/**
+ * Fills the selected stroke, then makes it and every other filled stroke keyholes in one cover in
+ * its ink, then puts them all back. A stroke tapped while the photo is inverted joins the cover.
+ */
+internal fun EditorState.cycleCover(): EditorState {
+    val stroke = (selectedMark as? StrokeMark)?.takeIf { encloses(it.points) } ?: return this
+    val document = history.present
+    val next =
+        when {
+            stroke.cover == Cover.Outside -> document.withoutCover(stroke)
+            document.inverted || stroke.cover == Cover.Inside ->
+                document.replacing(stroke.withCover(Cover.Outside)).withKeyholesAgreeing(stroke.id)
+            else -> document.replacing(stroke.withCover(Cover.Inside))
+        }
+    return copy(history = history.commit(next))
 }
 
 internal fun EditorState.duplicate(measurer: TextMeasurer, newId: () -> MarkId): EditorState {

@@ -16,6 +16,7 @@ import com.dgmltn.markit.domain.geometry.Point
 import com.dgmltn.markit.domain.geometry.Size
 import com.dgmltn.markit.domain.geometry.Transform2D
 import com.dgmltn.markit.domain.model.ArgbColor
+import com.dgmltn.markit.domain.model.Cover
 import com.dgmltn.markit.domain.model.Mark
 import com.dgmltn.markit.domain.model.MarkId
 import com.dgmltn.markit.domain.model.StickerContent
@@ -23,7 +24,10 @@ import com.dgmltn.markit.domain.model.StickerMark
 import com.dgmltn.markit.domain.model.StickerOutline
 import com.dgmltn.markit.domain.model.TextMark
 import com.dgmltn.markit.domain.model.TextStyleKind
+import com.dgmltn.markit.domain.model.withCover
 import com.dgmltn.markit.domain.ports.ExportFailedException
+import kotlin.math.cos
+import kotlin.math.sin
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -148,6 +152,58 @@ class ExportOutOfMemoryTest {
                 transform = Transform2D(Point(250f, 180f), rotationDegrees = -10f),
             )
         assertMarkHalved(text)
+    }
+
+    @Test
+    fun aBlurStrokeIsAsBlurredInAnExportRetriedSmaller() = runTest {
+        // Two pixels wide, so the stripes survive the source being decoded at half size.
+        val row = IntArray(400) { if (it / 2 % 2 == 0) Color.BLACK else Color.WHITE }
+        val stripes =
+            solid(400, 300).apply { for (y in 0 until 300) setPixels(row, 0, 400, 0, y, 400, 1) }
+        val photo = fixtures.write("stripes.png", fixtures.encode(stripes, PNG))
+        val blur = redStroke(Point(40f, 150f), Point(360f, 150f), width = 40f).copy(blur = true)
+        val document = fixtures.document(photo, ImageTransform.full(Size(400f, 300f)), blur)
+
+        val full = fixtures.decode(fixtures.exporter.render(document))
+        val half = fixtures.decode(exporter.render(document))
+
+        assertEquals(200 to 150, half.width to half.height)
+        assertEquals(Color.BLACK, full.getPixel(100, 20), "sharp photo away from the stroke")
+        for (x in 60..340) assertMidGrey(full.getPixel(x, 150), "full x=$x")
+        for (x in 30..170) assertMidGrey(half.getPixel(x, 75), "half x=$x")
+    }
+
+    @Test
+    fun anInvertedBlurCoversTheWholePhotoButItsInsideInACroppedExport() = runTest {
+        val row = IntArray(400) { if (it / 2 % 2 == 0) Color.BLACK else Color.WHITE }
+        val stripes =
+            solid(400, 300).apply { for (y in 0 until 300) setPixels(row, 0, 400, 0, y, 400, 1) }
+        val photo = fixtures.write("stripes.png", fixtures.encode(stripes, PNG))
+        val loop =
+            redStroke(Point(0f, 0f), Point(1f, 1f), width = 10f)
+                .copy(
+                    points =
+                        List(25) {
+                            val angle = 2 * Math.PI * it / 24
+                            Point(50f * cos(angle).toFloat(), 50f * sin(angle).toFloat())
+                        },
+                    transform = Transform2D(Point(200f, 150f)),
+                    blur = true,
+                )
+                .withCover(Cover.Outside)
+        val crop = ImageTransform(CropBox(Point(220f, 150f), 320f, 240f))
+
+        val bitmap = fixtures.decode(fixtures.exporter.render(fixtures.document(photo, crop, loop)))
+
+        val inside = (160..190).map { Color.red(bitmap.getPixel(it, 120)) }
+        assertTrue(0 in inside && 255 in inside, "sharp inside: $inside")
+        for (x in 250..315) assertMidGrey(bitmap.getPixel(x, 120), "outside x=$x")
+        for (x in 5..60) assertMidGrey(bitmap.getPixel(x, 235), "corner x=$x")
+    }
+
+    private fun assertMidGrey(pixel: Int, where: String) {
+        val channels = listOf(Color.red(pixel), Color.green(pixel), Color.blue(pixel))
+        assertTrue(channels.all { it in 120..136 }, "$where: $channels")
     }
 
     @Test

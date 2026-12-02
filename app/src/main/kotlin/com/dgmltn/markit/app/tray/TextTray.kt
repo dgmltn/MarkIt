@@ -23,11 +23,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -45,6 +41,7 @@ import com.dgmltn.markit.app.theme.Tokens
 import com.dgmltn.markit.domain.editor.Palette
 import com.dgmltn.markit.domain.model.ArgbColor
 import com.dgmltn.markit.domain.model.TextStyleKind
+import kotlinx.collections.immutable.ImmutableList
 
 /** The Text tray: colour swatches above the Plain / Box / Outline control and Delete. */
 @Composable
@@ -52,17 +49,19 @@ fun TextTray(
     color: ArgbColor,
     style: TextStyleKind,
     canDelete: Boolean,
+    swatches: ImmutableList<ArgbColor>,
+    onReplaceSwatch: (Int, ArgbColor) -> Unit,
     onColorChange: (ArgbColor) -> Unit,
     onStyleChange: (TextStyleKind) -> Unit,
     onDelete: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    var pickingColor by rememberSaveable { mutableStateOf(false) }
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        ColorRow(
+        SwatchRow(
+            swatches = swatches,
             selected = color,
             onSelect = onColorChange,
-            onCustomColor = { pickingColor = true },
+            onReplace = onReplaceSwatch,
         )
         Row(
             modifier = Modifier.fillMaxWidth().height(44.dp),
@@ -86,16 +85,6 @@ fun TextTray(
                 )
             }
         }
-    }
-    if (pickingColor) {
-        ColorPickerDialog(
-            initial = color,
-            onConfirm = {
-                onColorChange(it)
-                pickingColor = false
-            },
-            onDismiss = { pickingColor = false },
-        )
     }
 }
 
@@ -168,6 +157,8 @@ private fun Preview_TextTray_Box() {
             color = Palette.Yellow,
             style = TextStyleKind.Box,
             canDelete = true,
+            swatches = DefaultSwatches,
+            onReplaceSwatch = { _, _ -> },
             onColorChange = {},
             onStyleChange = {},
             onDelete = {},
@@ -183,6 +174,8 @@ private fun Preview_TextTray_NothingToDelete() {
             color = Palette.White,
             style = TextStyleKind.Plain,
             canDelete = false,
+            swatches = DefaultSwatches,
+            onReplaceSwatch = { _, _ -> },
             onColorChange = {},
             onStyleChange = {},
             onDelete = {},

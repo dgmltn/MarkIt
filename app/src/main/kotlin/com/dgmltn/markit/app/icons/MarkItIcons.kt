@@ -1,6 +1,7 @@
 package com.dgmltn.markit.app.icons
 
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathFillType
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
@@ -14,9 +15,15 @@ private const val SHARE_STROKE = 2.2f
 private const val HEAVY_STROKE = 2.4f
 private const val SHEET_STROKE = 2f
 
-private fun icon(name: String, vararg paths: String) = icon(name, DEFAULT_STROKE, *paths)
+private fun icon(name: String, vararg paths: String, filled: String? = null) =
+    icon(name, DEFAULT_STROKE, *paths, filled = filled)
 
-private fun icon(name: String, strokeWidth: Float, vararg paths: String) =
+private fun icon(
+    name: String,
+    strokeWidth: Float,
+    vararg paths: String,
+    filled: String? = null,
+) =
     ImageVector.Builder(
             name = name,
             defaultWidth = VIEWPORT.dp,
@@ -25,6 +32,13 @@ private fun icon(name: String, strokeWidth: Float, vararg paths: String) =
             viewportHeight = VIEWPORT,
         )
         .apply {
+            if (filled != null) {
+                addPath(
+                    pathData = PathParser().parsePathString(filled).toNodes(),
+                    fill = SolidColor(Color.Black),
+                    pathFillType = PathFillType.EvenOdd,
+                )
+            }
             for (data in paths) {
                 addPath(
                     pathData = PathParser().parsePathString(data).toNodes(),
@@ -39,6 +53,9 @@ private fun icon(name: String, strokeWidth: Float, vararg paths: String) =
 
 private const val CIRCLE_R9 = "M3 12a9 9 0 1 0 18 0a9 9 0 1 0-18 0"
 private const val CIRCLE_R8 = "M4 12a8 8 0 1 0 16 0a8 8 0 1 0-16 0"
+private const val SQUARE_AROUND_CIRCLE =
+    "M6 3h12a3 3 0 0 1 3 3v12a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3z" +
+        "M6.5 12a5.5 5.5 0 1 0 11 0a5.5 5.5 0 1 0-11 0"
 private const val CIRCLE_R7_AT_11 = "M4 11a7 7 0 1 0 14 0a7 7 0 1 0-14 0"
 private const val COPY_FRONT =
     "M11 9h9a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-9a2 2 0 0 1-2-2v-9a2 2 0 0 1 2-2z"
@@ -70,7 +87,9 @@ object MarkItIcons {
     val Trash = icon("Trash", "M3 6h18", "M8 6V4h8v2", "M19 6l-1 14H6L5 6")
     val RotateHandle = icon("RotateHandle", HEAVY_STROKE, "M21 12a9 9 0 1 1-3-6.7", "M21 3v6h-6")
 
-    val Fill = icon("Fill", CIRCLE_R8)
+    val CoverLine = icon("CoverLine", CIRCLE_R8)
+    val CoverInside = icon("CoverInside", CIRCLE_R8, filled = CIRCLE_R8)
+    val CoverOutside = icon("CoverOutside", filled = SQUARE_AROUND_CIRCLE)
     val Duplicate = icon("Duplicate", COPY_FRONT, COPY_BACK)
     val BringToFront =
         icon("BringToFront", "M12 2l10 5-10 5L2 7z", "M2 17l10 5 10-5", "M2 12l10 5 10-5")

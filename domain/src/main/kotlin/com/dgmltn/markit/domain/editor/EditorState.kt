@@ -8,6 +8,8 @@ import com.dgmltn.markit.domain.model.ArrowMark
 import com.dgmltn.markit.domain.model.EditorDocument
 import com.dgmltn.markit.domain.model.MarkId
 import com.dgmltn.markit.domain.model.TextStyleKind
+import com.dgmltn.markit.domain.ports.DEFAULT_SWATCHES
+import com.dgmltn.markit.domain.ports.EXTRA_SWATCHES
 
 enum class Tool {
     Crop,
@@ -17,12 +19,30 @@ enum class Tool {
     Sticker,
 }
 
-/** [widthDp] is screen-relative, in [MIN_WIDTH_DP]..[MAX_WIDTH_DP]. */
-data class ToolStyle(val color: ArgbColor, val widthDp: Float = DEFAULT_WIDTH_DP) {
+/** [color] is opaque whatever the ink. [widthDp] is screen-relative. */
+data class InkStyle(val color: ArgbColor, val widthDp: Float = ToolStyle.DEFAULT_WIDTH_DP)
+
+/**
+ * The [ink] a tool paints with, and the colour and width each of its [inks] remembers. Widths are
+ * in [MIN_WIDTH_DP]..[MAX_WIDTH_DP].
+ */
+data class ToolStyle(val inks: Map<Ink, InkStyle>, val ink: Ink = Ink.Solid) {
+    val color: ArgbColor
+        get() = styleOf(ink).color
+
+    val widthDp: Float
+        get() = styleOf(ink).widthDp
+
+    fun styleOf(ink: Ink): InkStyle = inks.getValue(ink)
+
+    fun edited(ink: Ink = this.ink, edit: (InkStyle) -> InkStyle): ToolStyle =
+        copy(inks = inks + (ink to edit(styleOf(ink))))
+
     companion object {
         const val MIN_WIDTH_DP = 1f
         const val MAX_WIDTH_DP = 24f
         const val DEFAULT_WIDTH_DP = 8f
+        const val HIGHLIGHTER_WIDTH_DP = 20f
     }
 }
 
@@ -53,6 +73,7 @@ data class CropSession(val transform: ImageTransform, val aspect: CropAspect = C
 enum class Hint {
     Shape,
     Arrow,
+    Swatches,
 }
 
 enum class Sheet {
@@ -84,7 +105,7 @@ data class EditorState(
     val history: History<EditorDocument>,
     val imageSize: Size,
     val imagePxPerDp: Float = 1f,
-    val tool: Tool = Tool.Pen,
+    val tool: Tool = Tool.Crop,
     val styles: Map<Tool, ToolStyle>,
     val textStyle: TextStyleKind = TextStyleKind.Box,
     val selection: MarkId? = null,
@@ -114,20 +135,37 @@ data class EditorState(
     fun curveActive(arrow: ArrowMark): Boolean = arrow.showsBendHandle(showBend)
 }
 
-/** [cleanDocument] is the unedited photo, which differs from [document] when restoring an edit. */
+/**
+ * [cleanDocument] is the unedited photo, which differs from [document] when restoring an edit. The
+ * tools start in the first of the Pen's [swatches] or, for all but the solid Pen, the second.
+ */
 fun initialEditorState(
     document: EditorDocument,
     imageSize: Size,
     cleanDocument: EditorDocument = document,
-): EditorState =
-    EditorState(
+    swatches: List<ArgbColor> = DEFAULT_SWATCHES,
+): EditorState {
+    val (first, second) = swatches.drop(EXTRA_SWATCHES)
+    return EditorState(
         history = History.of(document),
         imageSize = imageSize,
+        crop = CropSession(document.transform),
         styles =
             mapOf(
-                Tool.Pen to ToolStyle(Palette.Red),
-                Tool.Arrow to ToolStyle(Palette.Yellow),
-                Tool.Text to ToolStyle(Palette.Yellow),
+                Tool.Pen to
+                    ToolStyle(
+                        mapOf(
+                            Ink.Solid to InkStyle(first),
+                            Ink.Highlight to InkStyle(second, ToolStyle.HIGHLIGHTER_WIDTH_DP),
+                            Ink.Blur to InkStyle(first, ToolStyle.MAX_WIDTH_DP),
+                        ),
+                    ),
+                Tool.Arrow to
+                    ToolStyle(
+                        mapOf(Ink.Solid to InkStyle(second), Ink.Highlight to InkStyle(second)),
+                    ),
+                Tool.Text to ToolStyle(mapOf(Ink.Solid to InkStyle(second))),
             ),
         cleanDocument = cleanDocument,
     )
+}

@@ -52,6 +52,7 @@ internal class EditorViewModelTest : EditorViewModelTestBase() {
         runTest(dispatcher) {
             val vm = openedViewModel()
 
+            vm.onIntent(EditorIntent.SelectTool(Tool.Pen))
             vm.onIntent(EditorIntent.DragStart(Point(100f, 100f)))
             vm.onIntent(EditorIntent.DragMove(Point(400f, 300f)))
             vm.onIntent(EditorIntent.DragMove(Point(800f, 600f)))
@@ -67,6 +68,7 @@ internal class EditorViewModelTest : EditorViewModelTestBase() {
             val store = FakeDocumentStore()
             val vm = openedViewModel(store)
 
+            vm.onIntent(EditorIntent.SelectTool(Tool.Pen))
             vm.onIntent(EditorIntent.DragStart(Point(100f, 100f)))
             vm.onIntent(EditorIntent.DragMove(Point(800f, 600f)))
             vm.onIntent(EditorIntent.DragEnd)

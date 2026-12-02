@@ -10,5 +10,7 @@ object Palette {
     val Blue = ArgbColor(0xFF0A84FF.toInt())
     val Green = ArgbColor(0xFF30D158.toInt())
 
-    val swatches: List<ArgbColor> = listOf(Red, Yellow, White, Black, Blue, Green)
+    val Purple = ArgbColor(0xFFBF5AF2.toInt())
+
+    val swatches: List<ArgbColor> = listOf(Red, Yellow, White, Black, Blue, Green, Purple)
 }

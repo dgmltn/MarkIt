@@ -49,6 +49,26 @@ internal class CropReducerTest : EditorTestBase() {
     ): EditorState = apply(EditorIntent.Pinch(zoom, rotationDegrees, pan), EditorIntent.PinchEnd)
 
     @Test
+    fun aPhotoOpensOnCropWithTheFrameOnItsTransform() {
+        val state = initialEditorState(document(), imageSize)
+
+        assertEquals(Tool.Crop, state.tool)
+        assertEquals(CropSession(state.document.transform), state.crop)
+    }
+
+    @Test
+    fun aRestoredCroppedEditOpensOnItsSavedCropAndIsNotDirty() {
+        val cropped = ImageTransform(CropBox(Point(400f, 300f), 200f, 100f), 10f, flipH = true)
+        val restored = document(transform = cropped)
+
+        val state = initialEditorState(restored, imageSize, cleanDocument = restored)
+
+        assertEquals(CropSession(cropped), state.crop)
+        assertFalse(state.isDirty)
+        assertEquals(state, reduce(state, EditorIntent.SelectTool(Tool.Crop)))
+    }
+
+    @Test
     fun enteringCropOnACroppedDocumentStartsWithItsTransform() {
         val cropped = ImageTransform(CropBox(Point(400f, 300f), 200f, 100f), 10f, flipH = true)
 

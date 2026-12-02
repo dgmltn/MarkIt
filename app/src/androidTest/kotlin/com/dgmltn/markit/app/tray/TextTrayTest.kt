@@ -15,9 +15,11 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.dgmltn.markit.app.theme.MarkItTheme
 import com.dgmltn.markit.domain.editor.Palette
 import com.dgmltn.markit.domain.model.TextStyleKind
+import com.dgmltn.markit.domain.ports.DEFAULT_SWATCHES
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
+import kotlinx.collections.immutable.toImmutableList
 import org.junit.Rule
 import org.junit.runner.RunWith
 
@@ -32,6 +34,8 @@ class TextTrayTest {
                     color = Palette.Yellow,
                     style = TextStyleKind.Box,
                     canDelete = true,
+                    swatches = DEFAULT_SWATCHES.toImmutableList(),
+                    onReplaceSwatch = { _, _ -> },
                     onColorChange = {},
                     onStyleChange = {},
                     onDelete = {},

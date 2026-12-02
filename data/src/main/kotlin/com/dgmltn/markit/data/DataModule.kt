@@ -9,8 +9,9 @@ import com.dgmltn.markit.data.export.ShareCache
 import com.dgmltn.markit.data.image.AndroidImageSource
 import com.dgmltn.markit.data.image.AndroidPhotoAccess
 import com.dgmltn.markit.data.persistence.DataStoreRecentEmoji
+import com.dgmltn.markit.data.persistence.DataStoreSwatchColors
 import com.dgmltn.markit.data.persistence.FileDocumentStore
-import com.dgmltn.markit.data.persistence.recentEmojiDataStore
+import com.dgmltn.markit.data.persistence.resettableDataStore
 import com.dgmltn.markit.data.render.AndroidTextMeasurer
 import com.dgmltn.markit.data.render.MarkRenderer
 import com.dgmltn.markit.data.render.StickerBitmapFactory
@@ -22,6 +23,7 @@ import com.dgmltn.markit.domain.ports.ImageSharer
 import com.dgmltn.markit.domain.ports.ImageSource
 import com.dgmltn.markit.domain.ports.PhotoAccess
 import com.dgmltn.markit.domain.ports.RecentEmoji
+import com.dgmltn.markit.domain.ports.SwatchColors
 import com.dgmltn.markit.domain.ports.TextMeasurer
 import java.io.File
 import kotlinx.coroutines.CoroutineScope
@@ -47,9 +49,14 @@ val dataModule: Module = module {
     single<DocumentStore> { FileDocumentStore(File(androidContext().filesDir, "document.json")) }
     single<RecentEmoji> {
         DataStoreRecentEmoji(
-            recentEmojiDataStore(get()) {
+            resettableDataStore(get()) {
                 androidContext().preferencesDataStoreFile("recent_emoji")
             },
+        )
+    }
+    single<SwatchColors> {
+        DataStoreSwatchColors(
+            resettableDataStore(get()) { androidContext().preferencesDataStoreFile("swatches") },
         )
     }
 }

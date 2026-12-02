@@ -17,13 +17,13 @@ graph TD
     data --> domain
 ```
 
-`:domain` defines the ports (`ImageSource`, `ImageExporter`, `ImageSaver`, `ImageSharer`, `Clipboard`, `DocumentStore`, `PhotoAccess`, `RecentEmoji`, `TextMeasurer`); `:data` implements them, and `:app` binds the two together with Koin.
+`:domain` defines the ports (`ImageSource`, `ImageExporter`, `ImageSaver`, `ImageSharer`, `Clipboard`, `DocumentStore`, `PhotoAccess`, `RecentEmoji`, `SwatchColors`, `TextMeasurer`); `:data` implements them, and `:app` binds the two together with Koin.
 
 The theme and design tokens live in `:app`; there is no separate design module for an app this small.
 
 ## Editor state
 
-The editor is one immutable `EditorState` driven by `EditorIntent`s through the pure `reduce` function in `:domain`. Its reducers are split by concern (`DrawingReducer`, `SelectionReducer`, `TextStickerReducer`, `CropReducer`, `ShareReducer`). A touch in progress is a `Gesture` whose live document is shown but only enters the undo history when it ends; a slider being dragged over a selected mark is a `StyleGesture` that a tap, Deselect, undo or a new drag drops. Marks are stored in original image pixels; the viewport maps them to the screen.
+The editor is one immutable `EditorState` driven by `EditorIntent`s through the pure `reduce` function in `:domain`. Its reducers are split by concern (`DrawingReducer`, `SelectionReducer`, `TextStickerReducer`, `CropReducer`, `ShareReducer`). A touch in progress is a `Gesture` whose live document is shown but only enters the undo history when it ends; a slider being dragged over a selected mark is a `StyleGesture` that a tap, Deselect, undo or a new drag drops. Marks are stored in original image pixels; the viewport maps them to the screen. The editor opens on the Crop tool with a crop session on the document's transform. The Pen and the Arrow each have inks (`Ink`: solid, highlight and, for the Pen, blur) that remember their own colour and width. A highlight mark is one whose colour is see-through, so the stored document has no field for it. A stroke drawn with blur ink is a `StrokeMark` with `blur` set, which ignores its colour; picking a colour leaves it alone, so that never reveals what it hides.
 
 `EditorViewModel` (in `:app`) holds the state and applies intents. It is the only place side effects run:
 
@@ -38,7 +38,7 @@ The editor is one immutable `EditorState` driven by `EditorIntent`s through the 
 
 ## One renderer
 
-`MarkRenderer` in `:data` draws marks for both the canvas and the export, so the two look the same. Stickers are die-cut layers (glyph, dilated outline, soft shadow) cached by `StickerBitmapFactory`. On screen a sticker whose exact layers are not cached yet is drawn from a cached stand-in while the exact layers render on a background thread, and the canvas redraws when they are ready. The export draws with `DrawMode.Exact`, which renders every sticker synchronously at full resolution.
+`MarkRenderer` in `:data` draws marks for both the canvas and the export, so the two look the same. A see-through arrow or filled stroke is drawn opaque into a layer that is then faded as a whole, so its parts do not darken where they overlap. A blur stroke is painted from a `BlurredPhoto`, a copy of the photo shrunk to 16 pixels on its longer side, softened and made opaque, which the caller supplies with the photo: the canvas makes it from the preview bitmap when the first blur stroke is drawn, and the export from the decoded source, so the blur is the same share of the photo at any resolution. Without one, such as when the canvas could not make it, a blur stroke is solid grey, never the photo. A stroke's inside is all its line encloses (`silhouette`), as a fill rule would leave holes where the line crosses or doubles back on itself. Inverted strokes are drawn before every other mark and cover the photo outside the outer edge of every one of their lines, which are not drawn. Stickers are die-cut layers (glyph, dilated outline, soft shadow) cached by `StickerBitmapFactory`. On screen a sticker whose exact layers are not cached yet is drawn from a cached stand-in while the exact layers render on a background thread, and the canvas redraws when they are ready. The export draws with `DrawMode.Exact`, which renders every sticker synchronously at full resolution.
 
 ## Export and share
 

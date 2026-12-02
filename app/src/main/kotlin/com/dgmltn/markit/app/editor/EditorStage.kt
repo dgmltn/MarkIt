@@ -1,6 +1,7 @@
 package com.dgmltn.markit.app.editor
 
 import android.graphics.Bitmap
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -18,6 +19,7 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
@@ -32,13 +34,15 @@ import com.dgmltn.markit.data.render.MarkRenderer
 import com.dgmltn.markit.domain.editor.EditorIntent
 import com.dgmltn.markit.domain.editor.EditorState
 import com.dgmltn.markit.domain.editor.Hint
-import com.dgmltn.markit.domain.editor.canFill
+import com.dgmltn.markit.domain.editor.canCover
 import com.dgmltn.markit.domain.marks.selectionHandles
 import com.dgmltn.markit.domain.model.ArrowMark
+import com.dgmltn.markit.domain.model.Cover
 import com.dgmltn.markit.domain.model.Mark
 import com.dgmltn.markit.domain.model.StickerMark
 import com.dgmltn.markit.domain.model.StrokeMark
 import com.dgmltn.markit.domain.model.TextMark
+import com.dgmltn.markit.domain.model.cover
 import com.dgmltn.markit.domain.ports.TextMeasurer
 import kotlin.math.max
 import kotlinx.collections.immutable.ImmutableList
@@ -247,6 +251,7 @@ private val Hint.text: Int
         when (this) {
             Hint.Shape -> R.string.hint_shape
             Hint.Arrow -> R.string.hint_arrow
+            Hint.Swatches -> R.string.hint_swatches
         }
 
 /** The floating bar's buttons for [mark], per the spec's section 6. */
@@ -278,11 +283,11 @@ private fun barActions(
         is StrokeMark ->
             persistentListOf(
                 BarAction(
-                    icon = MarkItIcons.Fill,
-                    label = stringResource(R.string.fill),
-                    onClick = { onIntent(EditorIntent.ToggleFill) },
-                    enabled = editor.canFill,
-                    active = mark.fill,
+                    icon = mark.cover.icon,
+                    label = stringResource(mark.cover.label),
+                    onClick = { onIntent(EditorIntent.CycleCover) },
+                    enabled = remember(mark.points) { editor.canCover },
+                    active = mark.cover != Cover.Line,
                 ),
                 duplicate,
                 front,
@@ -317,3 +322,20 @@ private fun barActions(
             )
     }
 }
+
+private val Cover.icon: ImageVector
+    get() =
+        when (this) {
+            Cover.Line -> MarkItIcons.CoverLine
+            Cover.Inside -> MarkItIcons.CoverInside
+            Cover.Outside -> MarkItIcons.CoverOutside
+        }
+
+@get:StringRes
+private val Cover.label: Int
+    get() =
+        when (this) {
+            Cover.Line -> R.string.cover_line
+            Cover.Inside -> R.string.cover_inside
+            Cover.Outside -> R.string.cover_outside
+        }

@@ -25,7 +25,7 @@ sealed interface Mark {
 
 /**
  * [points] are local: relative to the centre of their bounding box. [transform] translation is that
- * centre in image space.
+ * centre in image space. A [blur] stroke hides the photo under it instead of painting [color].
  */
 @Serializable
 data class StrokeMark(
@@ -35,7 +35,29 @@ data class StrokeMark(
     val width: Float,
     val fill: Boolean,
     val transform: Transform2D,
+    val blur: Boolean = false,
+    val invert: Boolean = false,
 ) : Mark
+
+/** What a stroke covers besides its own line. */
+enum class Cover {
+    Line,
+    Inside,
+
+    /** All of the photo but what the line encloses. */
+    Outside,
+}
+
+val StrokeMark.cover: Cover
+    get() =
+        when {
+            invert -> Cover.Outside
+            fill -> Cover.Inside
+            else -> Cover.Line
+        }
+
+fun StrokeMark.withCover(cover: Cover): StrokeMark =
+    copy(fill = cover == Cover.Inside, invert = cover == Cover.Outside)
 
 @Serializable
 data class ArrowMark(

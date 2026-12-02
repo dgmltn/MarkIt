@@ -14,12 +14,15 @@ import com.dgmltn.markit.data.image.JPEG_MIME
 import com.dgmltn.markit.data.image.PNG_MIME
 import com.dgmltn.markit.data.image.decodeUpright
 import com.dgmltn.markit.data.redacted
+import com.dgmltn.markit.data.render.BlurredPhoto
 import com.dgmltn.markit.data.render.MarkRenderer
+import com.dgmltn.markit.data.render.encodableOr
 import com.dgmltn.markit.data.render.toMatrix
 import com.dgmltn.markit.data.undoneOnFailure
 import com.dgmltn.markit.domain.geometry.Size
 import com.dgmltn.markit.domain.geometry.Viewport
 import com.dgmltn.markit.domain.model.EditorDocument
+import com.dgmltn.markit.domain.model.StrokeMark
 import com.dgmltn.markit.domain.ports.ExportFailedException
 import com.dgmltn.markit.domain.ports.ExportedImage
 import com.dgmltn.markit.domain.ports.ImageExporter
@@ -127,7 +130,23 @@ internal constructor(
                 photoMatrix(imageToOutput, source),
                 Paint(Paint.FILTER_BITMAP_FLAG),
             )
-            renderer.draw(canvas, doc, imageToOutput)
+            val blurred =
+                if (doc.marks.any { it is StrokeMark && it.blur }) {
+                    BlurredPhoto.of(source.bitmap, source.fullSize)
+                } else {
+                    null
+                }
+            try {
+                renderer.draw(
+                    canvas,
+                    doc,
+                    imageToOutput,
+                    blurred = blurred,
+                    imageSize = source.fullSize,
+                )
+            } finally {
+                blurred?.recycle()
+            }
             output
         }
     }
@@ -189,7 +208,3 @@ private inline fun <T> exportFailedOnIo(block: () -> T): T =
     } catch (e: IOException) {
         throw ExportFailedException(redacted(e))
     }
-
-/** An 8-bit bitmap can hold only RGB colour spaces with a parametric transfer curve. */
-private fun ColorSpace?.encodableOr(fallback: ColorSpace): ColorSpace =
-    if (this is ColorSpace.Rgb && transferParameters != null) this else fallback

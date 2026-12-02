@@ -4,10 +4,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
@@ -18,6 +14,7 @@ import com.dgmltn.markit.app.theme.Tokens
 import com.dgmltn.markit.domain.editor.Palette
 import com.dgmltn.markit.domain.editor.StickerDefaults
 import com.dgmltn.markit.domain.model.ArgbColor
+import kotlinx.collections.immutable.ImmutableList
 
 /**
  * The selected sticker's tray: outline colours above the outline width slider, whose left end is no
@@ -28,17 +25,19 @@ import com.dgmltn.markit.domain.model.ArgbColor
 fun StickerTray(
     outlineColor: ArgbColor,
     outlineWidthDp: Float?,
+    swatches: ImmutableList<ArgbColor>,
+    onReplaceSwatch: (Int, ArgbColor) -> Unit,
     onOutlineColorChange: (ArgbColor) -> Unit,
     onWidthChange: (Float?) -> Unit,
     onWidthCommit: (Float?) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    var pickingColor by rememberSaveable { mutableStateOf(false) }
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        ColorRow(
+        SwatchRow(
+            swatches = swatches,
             selected = outlineColor,
             onSelect = onOutlineColorChange,
-            onCustomColor = { pickingColor = true },
+            onReplace = onReplaceSwatch,
             enabled = outlineWidthDp != null,
         )
         ThicknessSlider(
@@ -51,16 +50,6 @@ fun StickerTray(
             noneStopLabel = stringResource(R.string.no_outline),
         )
     }
-    if (pickingColor) {
-        ColorPickerDialog(
-            initial = outlineColor,
-            onConfirm = {
-                onOutlineColorChange(it)
-                pickingColor = false
-            },
-            onDismiss = { pickingColor = false },
-        )
-    }
 }
 
 @Preview
@@ -70,6 +59,8 @@ private fun Preview_StickerTray_OutlineOn() {
         StickerTray(
             outlineColor = Palette.White,
             outlineWidthDp = StickerDefaults.OUTLINE_WIDTH_DP,
+            swatches = DefaultSwatches,
+            onReplaceSwatch = { _, _ -> },
             onOutlineColorChange = {},
             onWidthChange = {},
             onWidthCommit = {},
@@ -84,6 +75,8 @@ private fun Preview_StickerTray_CustomColor() {
         StickerTray(
             outlineColor = ArgbColor(0xFF8E44AD.toInt()),
             outlineWidthDp = StickerDefaults.OUTLINE_WIDTH_DP,
+            swatches = DefaultSwatches,
+            onReplaceSwatch = { _, _ -> },
             onOutlineColorChange = {},
             onWidthChange = {},
             onWidthCommit = {},
@@ -98,6 +91,8 @@ private fun Preview_StickerTray_NoOutline() {
         StickerTray(
             outlineColor = Palette.Red,
             outlineWidthDp = null,
+            swatches = DefaultSwatches,
+            onReplaceSwatch = { _, _ -> },
             onOutlineColorChange = {},
             onWidthChange = {},
             onWidthCommit = {},

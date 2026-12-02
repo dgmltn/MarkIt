@@ -15,13 +15,14 @@ class CanvasMappingTest {
     private val imageSize = Size(1000f, 800f)
     private val editor =
         initialEditorState(
-            EditorDocument(
-                ImageRef("content://photo"),
-                ImageTransform.full(imageSize),
-                emptyList(),
-            ),
-            imageSize,
-        )
+                EditorDocument(
+                    ImageRef("content://photo"),
+                    ImageTransform.full(imageSize),
+                    emptyList(),
+                ),
+                imageSize,
+            )
+            .copy(crop = null)
     private val cropping = editor.copy(crop = CropSession(ImageTransform.full(imageSize)))
     private val cropMargin = 40f
 

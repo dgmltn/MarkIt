@@ -6,19 +6,21 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
-import androidx.compose.ui.test.assertIsNotSelected
-import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTouchInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.dgmltn.markit.app.theme.MarkItTheme
 import com.dgmltn.markit.domain.editor.Palette
 import com.dgmltn.markit.domain.model.ArgbColor
+import com.dgmltn.markit.domain.ports.DEFAULT_SWATCHES
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlinx.collections.immutable.toImmutableList
 import org.junit.Rule
 import org.junit.runner.RunWith
 
@@ -27,10 +29,10 @@ class StickerTrayTest {
     @get:Rule val rule = createComposeRule()
 
     private val changes = mutableListOf<ArgbColor>()
+    private val replaced = mutableListOf<Pair<Int, ArgbColor>>()
     private val widthChanges = mutableListOf<Float?>()
     private val widthCommits = mutableListOf<Float?>()
-    private val swatchNames =
-        listOf("Red", "Yellow", "White", "Black", "Blue", "Green", "Custom color")
+    private val swatchNames = listOf("White", "Green", "Purple", "Red", "Yellow", "Black", "Blue")
 
     private fun show(
         outlineWidthDp: Float? = 5f,
@@ -41,6 +43,8 @@ class StickerTrayTest {
                 StickerTray(
                     outlineColor = outlineColor,
                     outlineWidthDp = outlineWidthDp,
+                    swatches = DEFAULT_SWATCHES.toImmutableList(),
+                    onReplaceSwatch = { index, color -> replaced += index to color },
                     onOutlineColorChange = { changes += it },
                     onWidthChange = { widthChanges += it },
                     onWidthCommit = { widthCommits += it },
@@ -56,36 +60,23 @@ class StickerTrayTest {
     fun confirmingTheColourDialogReportsTheColour() {
         show()
 
-        rule.onNodeWithContentDescription("Custom color").performClick()
+        rule.onNodeWithContentDescription("White").performTouchInput { longClick() }
         rule.onNodeWithText("Done").performClick()
 
-        rule.runOnIdle { assertEquals(listOf(Palette.White), changes) }
+        rule.runOnIdle {
+            assertEquals(listOf(Palette.White), changes)
+            assertEquals(listOf(0 to Palette.White), replaced)
+        }
     }
 
     @Test
     fun dismissingTheColourDialogReportsNothing() {
         show()
 
-        rule.onNodeWithContentDescription("Custom color").performClick()
+        rule.onNodeWithContentDescription("White").performTouchInput { longClick() }
         rule.onNodeWithText("Cancel").performClick()
 
         rule.runOnIdle { assertEquals(emptyList(), changes) }
-    }
-
-    @Test
-    fun aNonPaletteColourSelectsTheCustomSwatch() {
-        show(outlineColor = ArgbColor(0xFF8E44AD.toInt()))
-
-        rule.onNodeWithContentDescription("Custom color").assertIsSelected()
-        rule.onNodeWithContentDescription("White").assertIsNotSelected()
-    }
-
-    @Test
-    fun aPaletteColourLeavesTheCustomSwatchUnselected() {
-        show(outlineColor = Palette.Blue)
-
-        rule.onNodeWithContentDescription("Custom color").assertIsNotSelected()
-        rule.onNodeWithContentDescription("Blue").assertIsSelected()
     }
 
     @Test

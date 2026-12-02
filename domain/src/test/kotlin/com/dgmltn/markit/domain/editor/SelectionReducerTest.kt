@@ -464,23 +464,23 @@ internal class SelectionReducerTest : EditorTestBase() {
     }
 
     @Test
-    fun toggleFillFillsARoughlyClosedStroke() {
+    fun cyclingTheCoverFillsARoughlyClosedStroke() {
         val selected = reduce(initial(), EditorIntent.Tap(squareEdge))
-        assertTrue(selected.canFill)
+        assertTrue(selected.canCover)
 
-        val state = reduce(selected, EditorIntent.ToggleFill)
+        val state = reduce(selected, EditorIntent.CycleCover)
 
         assertTrue(state.mark(square).fill)
     }
 
     @Test
-    fun toggleFillIgnoresAnOpenStroke() {
+    fun cyclingTheCoverIgnoresAnOpenStroke() {
         val drawn = initial().drag(Point(100f, 500f), Point(200f, 500f), Point(300f, 500f))
         val selected = reduce(drawn, EditorIntent.Tap(Point(200f, 500f)))
         assertIs<StrokeMark>(selected.mark(checkNotNull(selected.selection)))
-        assertFalse(selected.canFill)
+        assertFalse(selected.canCover)
 
-        val state = reduce(selected, EditorIntent.ToggleFill)
+        val state = reduce(selected, EditorIntent.CycleCover)
 
         assertEquals(selected.history, state.history)
     }

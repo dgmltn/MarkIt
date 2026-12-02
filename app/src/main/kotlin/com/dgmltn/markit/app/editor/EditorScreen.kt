@@ -46,6 +46,7 @@ import com.dgmltn.markit.app.sticker.loadEmojiCatalog
 import com.dgmltn.markit.app.theme.MarkItPreview
 import com.dgmltn.markit.app.theme.Tokens
 import com.dgmltn.markit.app.tray.CropTray
+import com.dgmltn.markit.app.tray.DefaultSwatches
 import com.dgmltn.markit.app.tray.DrawTray
 import com.dgmltn.markit.app.tray.StickerTray
 import com.dgmltn.markit.app.tray.TextTray
@@ -57,13 +58,16 @@ import com.dgmltn.markit.data.render.StickerBitmapFactory
 import com.dgmltn.markit.domain.editor.CropAspect
 import com.dgmltn.markit.domain.editor.EditorIntent
 import com.dgmltn.markit.domain.editor.EditorState
+import com.dgmltn.markit.domain.editor.Ink
 import com.dgmltn.markit.domain.editor.Sheet
 import com.dgmltn.markit.domain.editor.Tool
 import com.dgmltn.markit.domain.editor.initialEditorState
+import com.dgmltn.markit.domain.editor.ink
 import com.dgmltn.markit.domain.editor.reduce
 import com.dgmltn.markit.domain.geometry.ImageTransform
 import com.dgmltn.markit.domain.geometry.Point
 import com.dgmltn.markit.domain.geometry.Size
+import com.dgmltn.markit.domain.model.ArgbColor
 import com.dgmltn.markit.domain.model.ArrowMark
 import com.dgmltn.markit.domain.model.EditorDocument
 import com.dgmltn.markit.domain.model.ImageRef
@@ -72,6 +76,7 @@ import com.dgmltn.markit.domain.model.MarkId
 import com.dgmltn.markit.domain.model.StickerMark
 import com.dgmltn.markit.domain.model.StrokeMark
 import com.dgmltn.markit.domain.model.TextMark
+import com.dgmltn.markit.domain.model.withOpacity
 import com.dgmltn.markit.domain.ports.DecodedImage
 import com.dgmltn.markit.domain.ports.ImageFormat
 import com.dgmltn.markit.domain.ports.TextMeasurer
@@ -107,6 +112,8 @@ fun EditorScreen(
     onAcceptIncoming: () -> Unit = {},
     onDismissIncoming: () -> Unit = {},
     recentEmoji: ImmutableList<String> = persistentListOf(),
+    swatches: ImmutableList<ArgbColor> = DefaultSwatches,
+    onReplaceSwatch: (Int, ArgbColor) -> Unit = { _, _ -> },
     renderer: MarkRenderer = koinInject(),
     measurer: TextMeasurer = koinInject(),
 ) {
@@ -170,7 +177,7 @@ fun EditorScreen(
         )
         Panel(activeTool = editor.tool, onSelectTool = { onIntent(EditorIntent.SelectTool(it)) }) {
             tool ->
-            Tray(tool, editor, onIntent)
+            Tray(tool, editor, swatches, onReplaceSwatch, onIntent)
         }
     }
     if (editor.sheet == Sheet.StickerPicker) {
@@ -220,6 +227,8 @@ fun EditorScreen(
 private fun Tray(
     tool: Tool,
     editor: EditorState,
+    swatches: ImmutableList<ArgbColor>,
+    onReplaceSwatch: (Int, ArgbColor) -> Unit,
     onIntent: (EditorIntent) -> Unit,
 ) {
     val selected = editor.selection?.let { id -> editor.document.marks.firstOrNull { it.id == id } }
@@ -233,13 +242,15 @@ private fun Tray(
                 onReset = { onIntent(EditorIntent.CropReset) },
             )
         Tool.Pen,
-        Tool.Arrow -> DrawToolTray(tool, editor, selected, onIntent)
+        Tool.Arrow -> DrawToolTray(tool, editor, selected, swatches, onReplaceSwatch, onIntent)
         Tool.Text -> {
             val text = selected as? TextMark
             TextTray(
                 color = text?.color ?: editor.styles.getValue(Tool.Text).color,
                 style = text?.style ?: editor.textStyle,
                 canDelete = text != null,
+                swatches = swatches,
+                onReplaceSwatch = onReplaceSwatch,
                 onColorChange = { onIntent(EditorIntent.SetColor(it)) },
                 onStyleChange = { onIntent(EditorIntent.SetTextStyle(it)) },
                 onDelete = { onIntent(EditorIntent.Delete) },
@@ -252,6 +263,8 @@ private fun Tray(
             } else {
                 StickerTray(
                     outlineColor = sticker.outline.color,
+                    swatches = swatches,
+                    onReplaceSwatch = onReplaceSwatch,
                     outlineWidthDp =
                         editor.wholeDp(sticker.outline.width).takeIf { sticker.outline.enabled },
                     onOutlineColorChange = { onIntent(EditorIntent.SetOutlineColor(it)) },
@@ -269,22 +282,39 @@ private fun DrawToolTray(
     tool: Tool,
     editor: EditorState,
     selected: Mark?,
+    swatches: ImmutableList<ArgbColor>,
+    onReplaceSwatch: (Int, ArgbColor) -> Unit,
     onIntent: (EditorIntent) -> Unit,
 ) {
-    val style = editor.styles.getValue(tool)
-    val (color, width) =
-        when (selected) {
-            is StrokeMark -> selected.color to editor.wholeDp(selected.width)
-            is ArrowMark -> selected.color to editor.wholeDp(selected.width)
-            else -> style.color to style.widthDp
+    val stroke = selected as? StrokeMark
+    val arrow = selected as? ArrowMark
+    val mark = stroke ?: arrow
+    val styleTool =
+        when {
+            stroke != null -> Tool.Pen
+            arrow != null -> Tool.Arrow
+            else -> tool
         }
+    val style = editor.styles.getValue(styleTool)
+    val ink = mark?.ink ?: style.ink
+    val color = (stroke?.color ?: arrow?.color)?.withOpacity(1f) ?: style.color
+    val dotColor = { dot: Ink ->
+        val keepsColor = mark != null && ink != Ink.Blur
+        if (keepsColor) color else style.styleOf(dot).color
+    }
+    val isPen = styleTool == Tool.Pen
     DrawTray(
+        ink = ink,
         color = color,
-        widthDp = width,
+        solidColor = dotColor(Ink.Solid),
+        highlightColor = dotColor(Ink.Highlight),
+        canBlur = isPen,
+        swatches = swatches,
+        onReplaceSwatch = onReplaceSwatch,
+        widthDp = (stroke?.width ?: arrow?.width)?.let(editor::wholeDp) ?: style.widthDp,
         thicknessDescription =
-            stringResource(
-                if (tool == Tool.Pen) R.string.pen_thickness else R.string.arrow_thickness,
-            ),
+            stringResource(if (isPen) R.string.pen_thickness else R.string.arrow_thickness),
+        onInkChange = { onIntent(EditorIntent.SetInk(it)) },
         onColorChange = { onIntent(EditorIntent.SetColor(it)) },
         onWidthChange = { onIntent(EditorIntent.PreviewWidth(it)) },
         onWidthCommit = { onIntent(EditorIntent.SetWidth(it)) },

@@ -57,7 +57,11 @@ sealed interface EditorIntent {
     /** Shows [widthDp] on the selected mark while a slider is dragged; [SetWidth] commits it. */
     data class PreviewWidth(val widthDp: Float) : EditorIntent
 
-    data object ToggleFill : EditorIntent
+    /** The ink of the selected stroke or arrow, and of the Pen or Arrow from then on. */
+    data class SetInk(val ink: Ink) : EditorIntent
+
+    /** The selected stroke covers its inside, then all but its inside, then only its line. */
+    data object CycleCover : EditorIntent
 
     data object Duplicate : EditorIntent
 
@@ -91,6 +95,12 @@ sealed interface EditorIntent {
 
     /** Shows [widthDp] while a slider is dragged; [SetOutlineWidth] commits it. */
     data class PreviewOutlineWidth(val widthDp: Float?) : EditorIntent
+
+    /** [old] was replaced by [new] in the trays, so every tool using it follows. */
+    data class SwatchReplaced(val old: ArgbColor, val new: ArgbColor) : EditorIntent
+
+    /** Tells the person that a tray's colours can be replaced. */
+    data object ShowSwatchHint : EditorIntent
 
     data object Deselect : EditorIntent
 

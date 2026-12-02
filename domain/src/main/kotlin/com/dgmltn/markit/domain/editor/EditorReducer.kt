@@ -24,8 +24,26 @@ fun reduce(
         }
     return settled
         .applyIntent(intent, measurer, newId)
+        .withKeyholesAgreeing(settled, intent)
         .withShareResetIfEdited(settled)
         .withBendHiddenIfReselected(state)
+}
+
+/**
+ * Keeps the keyholes in one cover after an edit that can make or recolour one. A selected stroke
+ * gives the others its ink; one just drawn joins in the cover's. The edit stays one history step.
+ */
+private fun EditorState.withKeyholesAgreeing(
+    before: EditorState,
+    intent: EditorIntent,
+): EditorState {
+    val edits =
+        intent is EditorIntent.SetInk ||
+            intent is EditorIntent.SetColor ||
+            intent == EditorIntent.DragEnd
+    if (!edits || history.present == before.history.present) return this
+    val agreed = history.present.withKeyholesAgreeing(selection)
+    return if (agreed == history.present) this else copy(history = history.copy(present = agreed))
 }
 
 private fun EditorState.withBendHiddenIfReselected(before: EditorState): EditorState =
@@ -42,6 +60,8 @@ private val EditorIntent.continuesTextEdit: Boolean
             this == EditorIntent.DragEnd ||
             this == EditorIntent.DragCancel ||
             this == EditorIntent.DismissSheet ||
+            this == EditorIntent.ShowSwatchHint ||
+            this is EditorIntent.SwatchReplaced ||
             (this is EditorIntent.ShareIntent && this != EditorIntent.OpenShare)
 
 /** While cropping, the crop session sees drags and pinches before any other reducer. */
@@ -69,7 +89,8 @@ private fun EditorState.applyIntent(
             is EditorIntent.SetColor -> setColor(intent.color)
             is EditorIntent.SetWidth -> withoutStylePreview().setWidth(intent.widthDp)
             is EditorIntent.PreviewWidth -> previewStyle { setWidth(intent.widthDp) }
-            EditorIntent.ToggleFill -> toggleFill()
+            is EditorIntent.SetInk -> withoutStylePreview().setInk(intent.ink)
+            EditorIntent.CycleCover -> cycleCover()
             EditorIntent.Duplicate -> duplicate(measurer, newId)
             EditorIntent.BringToFront -> bringToFront()
             EditorIntent.Delete -> delete()
@@ -83,6 +104,8 @@ private fun EditorState.applyIntent(
             is EditorIntent.SetOutlineColor -> setOutlineColor(intent.color)
             is EditorIntent.SetOutlineWidth -> withoutStylePreview().setOutlineWidth(intent.widthDp)
             is EditorIntent.PreviewOutlineWidth -> previewStyle { setOutlineWidth(intent.widthDp) }
+            is EditorIntent.SwatchReplaced -> swatchReplaced(intent.old, intent.new)
+            EditorIntent.ShowSwatchHint -> copy(hint = Hint.Swatches)
             EditorIntent.Deselect -> withoutStylePreview().copy(selection = null, hint = null)
             EditorIntent.DismissSheet -> copy(sheet = null)
             is EditorIntent.CropIntent -> cropIntent(intent)
@@ -129,6 +152,7 @@ private fun EditorState.selectTool(tool: Tool): EditorState {
         tool = tool,
         selection = null,
         gesture = null,
+        hint = settled.hint.takeUnless { it == Hint.Swatches },
         crop = if (tool == Tool.Crop) CropSession(settled.history.present.transform) else null,
         sheet = if (tool == Tool.Sticker) Sheet.StickerPicker else sheet,
     )

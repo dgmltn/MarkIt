@@ -3,6 +3,7 @@ package com.dgmltn.markit.app
 import co.touchlab.kermit.Logger
 import com.dgmltn.markit.domain.editor.initialEditorState
 import com.dgmltn.markit.domain.geometry.ImageTransform
+import com.dgmltn.markit.domain.model.ArgbColor
 import com.dgmltn.markit.domain.model.EditorDocument
 import com.dgmltn.markit.domain.model.ImageRef
 import com.dgmltn.markit.domain.ports.DecodedImage
@@ -21,6 +22,7 @@ internal class StoredEditRestorer(
     private val documents: DocumentWriter,
     private val source: ImageSource,
     private val access: PhotoAccess,
+    private val swatches: suspend () -> List<ArgbColor>,
 ) {
     /**
      * An exported edit is restored clean, so Close leaves it without asking. A fresh launch skips
@@ -47,7 +49,7 @@ internal class StoredEditRestorer(
             val clean = if (stored.exported) stored.document else blankDocument(ref, image)
             Restored(
                 ScreenState.Editing(
-                    initialEditorState(stored.document, image.fullSize, cleanDocument = clean),
+                    initialEditorState(stored.document, image.fullSize, clean, swatches()),
                     image,
                 ),
                 exported = stored.document.takeIf { stored.exported },

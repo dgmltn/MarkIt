@@ -14,7 +14,11 @@ re-encoded from pixels, so it carries no location, camera or other metadata from
 
 - **Crop** with a draggable frame, aspect presets, 90° rotate and flip. Two fingers on the
   picture zoom and turn it to any angle under the frame.
-- **Pen and arrow** in any colour, with adjustable thickness. Arrows can be curved.
+- **Pen and arrow** in any colour, with adjustable thickness, solid or as a see-through highlighter. Arrows can be curved. Hold any colour to
+  replace it with your own.
+- **Blur** with the pen, to hide a licence plate or other detail. The blur is heavy on
+  purpose and comes out the same in the saved copy.
+- **Fill or invert** a loop: tint, blur or blank out what is inside it, or all but what is inside it.
 - **Text** in three styles: plain, boxed or outlined.
 - **Emoji stickers** with a die-cut outline and shadow. Search by name or keyword, or type any
   emoji from your keyboard to use it; recently used ones are kept at the top.

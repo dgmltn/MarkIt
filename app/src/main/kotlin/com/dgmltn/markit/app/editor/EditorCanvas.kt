@@ -30,6 +30,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.createBitmap
 import com.dgmltn.markit.app.theme.MarkItPreview
+import com.dgmltn.markit.data.render.BlurredPhoto
 import com.dgmltn.markit.data.render.DrawMode
 import com.dgmltn.markit.data.render.MarkRenderer
 import com.dgmltn.markit.data.render.StickerBitmapFactory
@@ -45,6 +46,7 @@ import com.dgmltn.markit.domain.model.ArrowMark
 import com.dgmltn.markit.domain.model.EditorDocument
 import com.dgmltn.markit.domain.model.ImageRef
 import com.dgmltn.markit.domain.model.MarkId
+import com.dgmltn.markit.domain.model.StrokeMark
 import com.dgmltn.markit.domain.model.TextMark
 
 private val CaretWidth = 2.dp
@@ -55,7 +57,8 @@ private const val CARET_BLINK_MILLIS = 530
  * [preview] may be smaller than the image; it is stretched over the full-resolution image rect so
  * marks line up. A blinking caret follows the text of [caretMark]. [live] says a gesture is in
  * progress, so stickers are stretched rather than rendered again while they are resized. Stickers
- * not yet rendered at their size are drawn from a stand-in and redrawn once ready.
+ * not yet rendered at their size are drawn from a stand-in and redrawn once ready. Blur strokes
+ * show a blurred copy of [preview], made when the first one is drawn.
  */
 @Composable
 fun EditorCanvas(
@@ -81,6 +84,9 @@ fun EditorCanvas(
     val imageToView = remember { Matrix() }
     val imageRect = remember { RectF() }
     val stickersReady = renderer.stickersReady.collectAsState()
+    val blurred =
+        remember(preview, imageSize) { lazy { BlurredPhoto.ofOrNull(preview, imageSize) } }
+    val hasBlur = document.marks.any { it is StrokeMark && it.blur }
     Canvas(
         modifier =
             modifier.canvasGestures(
@@ -104,6 +110,7 @@ fun EditorCanvas(
                 renderer,
                 bitmapPaint,
                 if (live) DrawMode.Gesture else DrawMode.Screen,
+                if (hasBlur) blurred.value else null,
             )
             if (caretMark != null && caretAlpha != null && caretAlpha.value > 0f) {
                 renderer.drawTextCaret(canvas, caretMark, imageToView, CaretWidth.toPx())
@@ -138,6 +145,7 @@ private fun drawPhotoAndMarks(
     renderer: MarkRenderer,
     bitmapPaint: Paint,
     mode: DrawMode,
+    blurred: BlurredPhoto?,
 ) {
     canvas.save()
     mapping.clip?.let { canvas.clipRect(it.left, it.top, it.right, it.bottom) }
@@ -145,7 +153,14 @@ private fun drawPhotoAndMarks(
     canvas.concat(imageToView)
     canvas.drawBitmap(preview, null, imageRect, bitmapPaint)
     canvas.restore()
-    renderer.draw(canvas, document, imageToView, mode = mode)
+    renderer.draw(
+        canvas,
+        document,
+        imageToView,
+        mode = mode,
+        blurred = blurred,
+        imageSize = Size(imageRect.width(), imageRect.height()),
+    )
     canvas.restore()
 }
 

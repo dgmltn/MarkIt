@@ -8,6 +8,7 @@ import com.dgmltn.markit.domain.geometry.Transform2D
 import com.dgmltn.markit.domain.model.ArgbColor
 import com.dgmltn.markit.domain.model.ArrowHead
 import com.dgmltn.markit.domain.model.ArrowMark
+import com.dgmltn.markit.domain.model.Cover
 import com.dgmltn.markit.domain.model.EditorDocument
 import com.dgmltn.markit.domain.model.ImageRef
 import com.dgmltn.markit.domain.model.MarkId
@@ -17,6 +18,7 @@ import com.dgmltn.markit.domain.model.StickerOutline
 import com.dgmltn.markit.domain.model.StrokeMark
 import com.dgmltn.markit.domain.model.TextMark
 import com.dgmltn.markit.domain.model.TextStyleKind
+import com.dgmltn.markit.domain.model.withCover
 import com.dgmltn.markit.domain.ports.StoredEdit
 import java.io.File
 import java.io.IOException
@@ -58,6 +60,48 @@ class FileDocumentStoreTest {
         file.writeText(storedSticker("""{"type":"$EMOJI","glyph":"👀"}"""))
 
         assertEquals(false, store.load()?.exported)
+    }
+
+    @Test
+    fun aStrokeStoredBeforeBlurInkLoadsAsPaint() = runTest {
+        file.writeText(
+            """{"source":"content://photo","transform":{"crop":{"center":{"x":200.0,"y":150.0},""" +
+                """"width":400.0,"height":300.0}},"marks":[{"type":"$MODEL.StrokeMark",""" +
+                """"id":"stroke","points":[{"x":-10.0,"y":0.0},{"x":10.0,"y":0.0}],""" +
+                """"color":-50384,"width":16.0,"fill":false,""" +
+                """"transform":{"translation":{"x":100.0,"y":70.0}}}]}""",
+        )
+
+        val stroke = store.load()?.document?.marks?.single() as StrokeMark
+        assertFalse(stroke.blur)
+        assertFalse(stroke.invert)
+    }
+
+    @Test
+    fun anInvertedStrokeLoadsBackInverted() = runTest {
+        val inverted =
+            document.copy(
+                marks =
+                    document.marks.map {
+                        if (it is StrokeMark) it.withCover(Cover.Outside) else it
+                    },
+            )
+
+        store.save(StoredEdit(inverted))
+
+        assertEquals(StoredEdit(inverted), store.load())
+    }
+
+    @Test
+    fun aBlurStrokeLoadsBackAsBlur() = runTest {
+        val blurred =
+            document.copy(
+                marks = document.marks.map { if (it is StrokeMark) it.copy(blur = true) else it },
+            )
+
+        store.save(StoredEdit(blurred))
+
+        assertEquals(StoredEdit(blurred), store.load())
     }
 
     @Test

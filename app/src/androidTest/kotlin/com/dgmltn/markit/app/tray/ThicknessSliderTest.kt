@@ -1,10 +1,14 @@
 package com.dgmltn.markit.app.tray
 
+import androidx.compose.foundation.background
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.key.Key
@@ -15,6 +19,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performKeyInput
@@ -27,10 +32,13 @@ import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.dgmltn.markit.app.theme.MarkItTheme
 import com.dgmltn.markit.app.theme.Tokens
+import com.dgmltn.markit.domain.editor.Ink
 import com.dgmltn.markit.domain.editor.Palette
+import com.dgmltn.markit.domain.ports.DEFAULT_SWATCHES
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import kotlinx.collections.immutable.toImmutableList
 import org.junit.Rule
 import org.junit.runner.RunWith
 
@@ -144,15 +152,54 @@ class ThicknessSliderTest {
         rule.runOnIdle { assertEquals(emptyList(), ticks) }
     }
 
+    /** The pixels of a red slider that are the pale track, which is the only other light colour. */
+    private fun palePixelsAt(widthDp: Float): Int {
+        rule.setContent {
+            MarkItTheme {
+                ThicknessSlider(
+                    widthDp = widthDp,
+                    onWidthChange = {},
+                    onWidthCommit = {},
+                    color = Color.Red,
+                    contentDescription = "Width",
+                    modifier = Modifier.background(Tokens.Panel),
+                )
+            }
+        }
+        val pixels = rule.onNodeWithContentDescription("Width").captureToImage().toPixelMap()
+        return (0 until pixels.width).sumOf { x ->
+            (0 until pixels.height).count { y ->
+                pixels[x, y].let { it.red > 0.8f && it.green > 0.6f && it.blue > 0.6f }
+            }
+        }
+    }
+
+    @Test
+    fun theFillReachesTheThumbAtTheThickestWidth() {
+        assertEquals(0, palePixelsAt(24f))
+    }
+
+    @Test
+    fun theTrackIsStillPaleAheadOfTheThumb() {
+        assertTrue(palePixelsAt(12f) > 0)
+    }
+
     @Test
     fun thePenSliderStillReportsWidthsOverItsRange() {
         rule.setContent {
             CompositionLocalProvider(LocalHapticFeedback provides haptics) {
                 MarkItTheme {
                     DrawTray(
+                        ink = Ink.Solid,
                         color = Palette.Red,
+                        solidColor = Palette.Red,
+                        highlightColor = Palette.Yellow,
+                        canBlur = true,
                         widthDp = 8f,
+                        swatches = DEFAULT_SWATCHES.toImmutableList(),
+                        onReplaceSwatch = { _, _ -> },
                         thicknessDescription = "Pen thickness",
+                        onInkChange = {},
                         onColorChange = {},
                         onWidthChange = {},
                         onWidthCommit = { commits += it },

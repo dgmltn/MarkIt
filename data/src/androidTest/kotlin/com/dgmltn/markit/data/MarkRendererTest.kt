@@ -4,8 +4,10 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Matrix
+import android.graphics.Paint
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.dgmltn.markit.data.render.AndroidTextMeasurer
+import com.dgmltn.markit.data.render.BlurredPhoto
 import com.dgmltn.markit.data.render.MarkRenderer
 import com.dgmltn.markit.data.render.StickerBitmapFactory
 import com.dgmltn.markit.data.render.toMatrix
@@ -60,12 +62,13 @@ class MarkRendererTest {
         vararg marks: Mark,
         hidden: MarkId? = null,
         imageToCanvas: Matrix = Matrix(),
+        blurred: BlurredPhoto? = null,
         prepare: (Canvas) -> Unit = {},
     ): Bitmap {
         val bitmap = Bitmap.createBitmap(200, 200, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
         prepare(canvas)
-        renderer.draw(canvas, document(*marks), imageToCanvas, hidden)
+        renderer.draw(canvas, document(*marks), imageToCanvas, hidden, blurred = blurred)
         return bitmap
     }
 
@@ -107,7 +110,7 @@ class MarkRendererTest {
     }
 
     @Test
-    fun aFilledStrokeIsTintedAtAQuarterAlpha() {
+    fun aFilledSolidStrokeIsTintedAtFortyPercent() {
         val square =
             redStroke.copy(
                 points =
@@ -115,8 +118,153 @@ class MarkRendererTest {
                 fill = true,
             )
         val inside = render(square).getPixel(100, 100)
-        assertEquals(64f, Color.alpha(inside).toFloat(), 2f)
+        assertEquals(102f, Color.alpha(inside).toFloat(), 2f)
         assertEquals(255, Color.red(inside))
+    }
+
+    private val seeThroughRed = ArgbColor(0x66FF0000)
+
+    private fun renderOnWhite(vararg marks: Mark): Bitmap =
+        render(*marks) { it.drawColor(Color.WHITE) }
+
+    @Test
+    fun aSeeThroughStrokeThatCrossesItselfIsOneTint() {
+        val cross =
+            redStroke.copy(
+                points =
+                    listOf(Point(-40f, -40f), Point(40f, 40f), Point(40f, -40f), Point(-40f, 40f)),
+                color = seeThroughRed,
+            )
+        val bitmap = renderOnWhite(cross)
+        assertEquals(bitmap.getPixel(80, 80), bitmap.getPixel(100, 100))
+        assertEquals(153f, Color.green(bitmap.getPixel(80, 80)).toFloat(), 2f)
+    }
+
+    @Test
+    fun aSeeThroughArrowIsOneTintWhereHeadMeetsShaft() {
+        val arrow =
+            ArrowMark(
+                id = MarkId("arrow"),
+                start = Point(20f, 100f),
+                end = Point(180f, 100f),
+                bend = null,
+                head = ArrowHead.Filled,
+                color = seeThroughRed,
+                width = 8f,
+            )
+        val bitmap = renderOnWhite(arrow)
+        val shaft = bitmap.getPixel(80, 100)
+        assertEquals(153f, Color.green(shaft).toFloat(), 2f)
+        for (x in 150..170) assertEquals(shaft, bitmap.getPixel(x, 100), "x=$x")
+    }
+
+    @Test
+    fun aFilledHighlightIsOneEvenTint() {
+        val square =
+            redStroke.copy(
+                points =
+                    listOf(Point(-40f, -40f), Point(40f, -40f), Point(40f, 40f), Point(-40f, 40f)),
+                color = seeThroughRed,
+                fill = true,
+            )
+        val bitmap = renderOnWhite(square)
+        val outerHalf = bitmap.getPixel(100, 57)
+        assertEquals(outerHalf, bitmap.getPixel(100, 63))
+        assertEquals(outerHalf, bitmap.getPixel(100, 100))
+        assertEquals(153f, Color.green(outerHalf).toFloat(), 2f)
+    }
+
+    @Test
+    fun twoSeeThroughStrokesBuildUpWhereTheyCross() {
+        val across = redStroke.copy(color = seeThroughRed)
+        val down =
+            across.copy(id = MarkId("down"), points = listOf(Point(0f, -50f), Point(0f, 50f)))
+        val bitmap = renderOnWhite(across, down)
+        assertTrue(
+            Color.green(bitmap.getPixel(100, 100)) < Color.green(bitmap.getPixel(70, 100)) - 20,
+        )
+    }
+
+    /** Black on the left half and white on the right, the size of the test image. */
+    private val halves =
+        Bitmap.createBitmap(200, 200, Bitmap.Config.ARGB_8888).apply {
+            eraseColor(Color.BLACK)
+            Canvas(this).apply { clipRect(100, 0, 200, 200) }.drawColor(Color.WHITE)
+        }
+    private val blurredHalves = BlurredPhoto.of(halves, Size(200f, 200f))
+    private val blurStroke = redStroke.copy(color = seeThroughRed, blur = true)
+
+    private fun renderOnHalves(
+        mark: Mark,
+        blurred: BlurredPhoto? = blurredHalves,
+        imageToCanvas: Matrix = Matrix(),
+    ): Bitmap =
+        render(mark, imageToCanvas = imageToCanvas, blurred = blurred) {
+            it.drawBitmap(halves, imageToCanvas, null)
+        }
+
+    private fun assertGrey(pixel: Int, range: IntRange) {
+        assertEquals(255, Color.alpha(pixel))
+        val channels = listOf(Color.red(pixel), Color.green(pixel), Color.blue(pixel))
+        assertTrue(channels.all { it in range }, "channels $channels")
+        assertTrue(channels.max() - channels.min() <= 2, "not grey: $channels")
+    }
+
+    @Test
+    fun aBlurStrokeShowsTheBlurredCopyNotItsColour() {
+        val bitmap = renderOnHalves(blurStroke)
+        assertGrey(bitmap.getPixel(100, 100), 64..192)
+        assertEquals(Color.BLACK, bitmap.getPixel(60, 120))
+    }
+
+    @Test
+    fun aFilledBlurStrokeBlursItsWholeInside() {
+        val loop =
+            blurStroke.copy(
+                points =
+                    listOf(Point(-40f, -40f), Point(40f, -40f), Point(40f, 40f), Point(-40f, 40f)),
+                fill = true,
+            )
+        val bitmap = renderOnHalves(loop)
+        assertEquals(renderOnHalves(blurStroke).getPixel(100, 100), bitmap.getPixel(100, 100))
+        assertEquals(bitmap.getPixel(100, 100), bitmap.getPixel(100, 75))
+        assertGrey(bitmap.getPixel(100, 75), 64..192)
+    }
+
+    @Test
+    fun aBlurStrokeHidesInkOnATransparentPhoto() {
+        val photo = Bitmap.createBitmap(200, 200, Bitmap.Config.ARGB_8888)
+        val ink = Paint().apply { color = Color.BLACK }
+        for (x in 60 until 140 step 8) Canvas(photo).drawRect(x + 0f, 96f, x + 2f, 104f, ink)
+
+        val bitmap =
+            render(blurStroke, blurred = BlurredPhoto.of(photo, Size(200f, 200f))) {
+                it.drawBitmap(photo, 0f, 0f, null)
+            }
+
+        val along = (60..139).map { bitmap.getPixel(it, 100) }
+        assertTrue(along.all { Color.alpha(it) == 255 })
+        for ((left, right) in along.zipWithNext()) {
+            assertEquals(Color.red(left).toFloat(), Color.red(right).toFloat(), 4f)
+        }
+    }
+
+    @Test
+    fun aBlurStrokeWithNoBlurredCopyIsOpaqueGrey() {
+        val bitmap = renderOnHalves(blurStroke, blurred = null)
+        assertEquals(0xFF808080.toInt(), bitmap.getPixel(100, 100))
+        assertEquals(0xFF808080.toInt(), bitmap.getPixel(60, 100))
+    }
+
+    @Test
+    fun aBlurStrokeHidesTheSameSpotAfterATurn() {
+        val upright = renderOnHalves(blurStroke).getPixel(97, 100)
+        val quarterTurn = Matrix().apply { setRotate(90f, 100f, 100f) }
+
+        val turned = renderOnHalves(blurStroke, imageToCanvas = quarterTurn).getPixel(100, 97)
+
+        assertGrey(upright, 16..127)
+        assertEquals(Color.red(upright).toFloat(), Color.red(turned).toFloat(), 6f)
     }
 
     @Test

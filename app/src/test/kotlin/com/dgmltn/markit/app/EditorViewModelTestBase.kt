@@ -2,6 +2,7 @@ package com.dgmltn.markit.app
 
 import com.dgmltn.markit.domain.editor.EditorIntent
 import com.dgmltn.markit.domain.editor.EditorState
+import com.dgmltn.markit.domain.editor.Tool
 import com.dgmltn.markit.domain.geometry.ImageTransform
 import com.dgmltn.markit.domain.geometry.Point
 import com.dgmltn.markit.domain.geometry.Size
@@ -12,6 +13,7 @@ import com.dgmltn.markit.domain.model.ImageRef
 import com.dgmltn.markit.domain.model.MarkId
 import com.dgmltn.markit.domain.model.StrokeMark
 import com.dgmltn.markit.domain.ports.Clipboard
+import com.dgmltn.markit.domain.ports.DEFAULT_SWATCHES
 import com.dgmltn.markit.domain.ports.DecodedImage
 import com.dgmltn.markit.domain.ports.DocumentStore
 import com.dgmltn.markit.domain.ports.ExportedImage
@@ -25,7 +27,9 @@ import com.dgmltn.markit.domain.ports.PixelHandle
 import com.dgmltn.markit.domain.ports.RecentEmoji
 import com.dgmltn.markit.domain.ports.SavedUri
 import com.dgmltn.markit.domain.ports.StoredEdit
+import com.dgmltn.markit.domain.ports.SwatchColors
 import com.dgmltn.markit.domain.ports.withRecent
+import com.dgmltn.markit.domain.ports.withSwatch
 import java.io.IOException
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
@@ -87,6 +91,7 @@ internal abstract class EditorViewModelTestBase {
     }
 
     protected fun drawStroke(vm: EditorViewModel) {
+        vm.onIntent(EditorIntent.SelectTool(Tool.Pen))
         vm.onIntent(EditorIntent.DragStart(Point(100f, 100f)))
         vm.onIntent(EditorIntent.DragMove(Point(800f, 600f)))
         vm.onIntent(EditorIntent.DragEnd)
@@ -97,8 +102,9 @@ internal abstract class EditorViewModelTestBase {
         ports: SharePorts = SharePorts(),
         recents: RecentEmoji = FakeRecentEmoji(),
         access: PhotoAccess = FakePhotoAccess(),
+        swatches: SwatchColors = FakeSwatchColors(),
     ): EditorViewModel {
-        val vm = viewModel(FakeImageSource { decoded }, store, ports, recents, access)
+        val vm = viewModel(FakeImageSource { decoded }, store, ports, recents, access, swatches)
         vm.open(ref)
         runCurrent()
         return vm
@@ -107,12 +113,14 @@ internal abstract class EditorViewModelTestBase {
     /** One writer per store, as the app has one for its one store. */
     protected val writers = mutableMapOf<DocumentStore, DocumentWriter>()
 
+    @Suppress("LongParameterList")
     protected fun TestScope.viewModel(
         source: ImageSource,
         store: DocumentStore = FakeDocumentStore(),
         ports: SharePorts = SharePorts(),
         recents: RecentEmoji = FakeRecentEmoji(),
         access: PhotoAccess = FakePhotoAccess(),
+        swatches: SwatchColors = FakeSwatchColors(),
     ) =
         EditorViewModel(
             source = source,
@@ -124,6 +132,7 @@ internal abstract class EditorViewModelTestBase {
             measurer = { text, _, fontSize -> Size(text.length * fontSize, fontSize) },
             recents = recents,
             access = access,
+            swatchColors = swatches,
         )
 }
 
@@ -234,5 +243,24 @@ internal class FakeRecentEmoji(
     override suspend fun record(glyph: String) {
         if (failing) throw IOException("No room")
         glyphs.value = glyphs.value.withRecent(glyph)
+    }
+}
+
+/** Swatches in memory; [failing] makes every write throw as an unwritable store does. */
+internal class FakeSwatchColors(
+    seen: Boolean = true,
+    private val failing: Boolean = false,
+) : SwatchColors {
+    override val colors = MutableStateFlow(DEFAULT_SWATCHES)
+    override val hintSeen = MutableStateFlow(seen)
+
+    override suspend fun replace(index: Int, color: ArgbColor) {
+        if (failing) throw IOException("No room")
+        colors.value = colors.value.withSwatch(index, color)
+    }
+
+    override suspend fun markHintSeen() {
+        if (failing) throw IOException("No room")
+        hintSeen.value = true
     }
 }

@@ -9,6 +9,7 @@ import com.dgmltn.markit.domain.model.EditorDocument
 import com.dgmltn.markit.domain.model.Mark
 import com.dgmltn.markit.domain.model.MarkId
 import com.dgmltn.markit.domain.model.StrokeMark
+import com.dgmltn.markit.domain.model.withOpacity
 
 /** Shorter drags are taken as stray touches and commit nothing. */
 private const val MIN_DRAG_DP = 4f
@@ -59,7 +60,7 @@ internal fun EditorState.finishDrawing(gesture: DrawingGesture): EditorState {
         when (gesture) {
             is StrokeGesture ->
                 if (gesture.length < minLength) null
-                else strokeMark(gesture.id, smoothStroke(gesture.points))
+                else strokeMark(gesture.id, smoothStroke(gesture.points)).withBlurLoopFilled()
             is ArrowGesture ->
                 if (gesture.start.distanceTo(gesture.end) < minLength) null
                 else arrowMark(gesture.id, gesture.start, gesture.end)
@@ -80,10 +81,11 @@ private fun EditorState.strokeMark(id: MarkId, points: List<Point>): StrokeMark 
     return StrokeMark(
         id = id,
         points = points.map { it - center },
-        color = style.color,
+        color = style.color.withOpacity(style.ink.opacity),
         width = style.widthDp * imagePxPerDp,
         fill = false,
         transform = Transform2D(translation = center),
+        blur = style.ink == Ink.Blur,
     )
 }
 
@@ -95,7 +97,7 @@ private fun EditorState.arrowMark(id: MarkId, start: Point, end: Point): ArrowMa
         end = end,
         bend = null,
         head = ArrowHead.Filled,
-        color = style.color,
+        color = style.color.withOpacity(style.ink.opacity),
         width = style.widthDp * imagePxPerDp,
     )
 }

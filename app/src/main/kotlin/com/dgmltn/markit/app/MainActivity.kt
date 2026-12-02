@@ -33,6 +33,7 @@ import com.dgmltn.markit.app.editor.EditorScreen
 import com.dgmltn.markit.app.theme.MarkItTheme
 import com.dgmltn.markit.app.theme.Tokens
 import com.dgmltn.markit.domain.editor.EditorIntent
+import com.dgmltn.markit.domain.model.ArgbColor
 import com.dgmltn.markit.domain.model.ImageRef
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.coroutines.flow.first
@@ -98,9 +99,12 @@ class MainActivity : ComponentActivity() {
             MarkItTheme {
                 val state by viewModel.state.collectAsStateWithLifecycle()
                 val recentEmoji by viewModel.recentEmoji.collectAsStateWithLifecycle()
+                val swatches by viewModel.swatches.colors.collectAsStateWithLifecycle()
                 MarkItContent(
                     state = state,
                     recentEmoji = recentEmoji,
+                    swatches = swatches,
+                    onReplaceSwatch = viewModel.swatches::replace,
                     onIntent = ::onEditorIntent,
                     onPickAgain = { if (viewModel.pickAgain()) pickPhoto() },
                     onClose = ::closeEditor,
@@ -220,6 +224,8 @@ internal fun Intent.sharedImage(): Uri? =
 private fun MarkItContent(
     state: ScreenState,
     recentEmoji: ImmutableList<String>,
+    swatches: ImmutableList<ArgbColor>,
+    onReplaceSwatch: (Int, ArgbColor) -> Unit,
     onIntent: (EditorIntent) -> Unit,
     onPickAgain: () -> Unit,
     onClose: () -> Unit,
@@ -241,6 +247,8 @@ private fun MarkItContent(
                 onAcceptIncoming = onAcceptIncoming,
                 onDismissIncoming = onDismissIncoming,
                 recentEmoji = recentEmoji,
+                swatches = swatches,
+                onReplaceSwatch = onReplaceSwatch,
             )
         is ScreenState.Unreadable -> {
             UnreadablePhoto(onPickAgain = onPickAgain)

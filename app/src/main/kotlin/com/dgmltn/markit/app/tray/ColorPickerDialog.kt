@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
@@ -48,7 +49,9 @@ import com.dgmltn.markit.app.R
 import com.dgmltn.markit.app.theme.LocalAccent
 import com.dgmltn.markit.app.theme.MarkItPreview
 import com.dgmltn.markit.app.theme.Tokens
+import com.dgmltn.markit.domain.editor.Palette
 import com.dgmltn.markit.domain.model.ArgbColor
+import com.dgmltn.markit.domain.model.withOpacity
 
 private const val FULL_TURN = 360f
 private const val HUE_STOPS = 6
@@ -63,6 +66,13 @@ data class Hsv(
 ) {
     fun toArgb(): ArgbColor =
         ArgbColor(AndroidColor.HSVToColor(alpha, floatArrayOf(hue, saturation, value)))
+
+    /** Takes [color] but for its alpha; a grey has no hue of its own, so leaves the hue alone. */
+    fun withColorOf(color: ArgbColor): Hsv {
+        val other = of(color)
+        val hue = if (other.saturation == 0f) hue else other.hue
+        return other.copy(hue = hue, alpha = alpha)
+    }
 
     companion object {
         private const val OPAQUE = 0xFF
@@ -108,6 +118,7 @@ fun ColorPicker(
                 .padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
+        Presets(hsv, onChange)
         SaturationValueSquare(hsv, onChange)
         HueBar(hsv, onChange)
         Row(
@@ -236,6 +247,25 @@ private fun Modifier.pickPosition(onPick: (Offset, IntSize) -> Unit): Modifier =
             }
         }
     }
+
+/** The app's own colours, as a start or a way back; they narrow to fit. */
+@Composable
+private fun Presets(
+    hsv: Hsv,
+    onChange: (Hsv) -> Unit,
+) {
+    val picked = hsv.toArgb().withOpacity(1f)
+    Row(Modifier.fillMaxWidth().selectableGroup()) {
+        for (color in Palette.swatches) {
+            ColorSwatch(
+                color = color,
+                selected = color == picked,
+                onClick = { onChange(hsv.withColorOf(color)) },
+                modifier = Modifier.weight(1f),
+            )
+        }
+    }
+}
 
 @Preview
 @Composable

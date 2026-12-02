@@ -212,7 +212,7 @@ private fun KeyEvent.targetFrom(
 private fun Float.formatForSemantics(): String =
     "${(this * SEMANTICS_PRECISION).roundToInt() / SEMANTICS_PRECISION}"
 
-/** The thumb's centre travels the track inset by half a thumb, as a browser range input does. */
+/** The slider insets its track by half a thumb, so the thumb's centre travels its whole width. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun Track(
@@ -222,8 +222,7 @@ private fun Track(
     Canvas(Modifier.fillMaxWidth().height(TrackHeight)) {
         val range = state.valueRange
         val fraction = (state.value - range.start) / (range.endInclusive - range.start)
-        val inset = ThumbSize.toPx() / 2
-        val activeEnd = inset + fraction * (size.width - 2 * inset)
+        val activeEnd = fraction * size.width
         val corner = CornerRadius(size.height / 2)
         drawRoundRect(InactiveTrack, cornerRadius = corner)
         drawRoundRect(color, size = Size(activeEnd, size.height), cornerRadius = corner)

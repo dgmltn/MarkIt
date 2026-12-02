@@ -3,9 +3,9 @@ package com.dgmltn.markit.domain.editor
 import com.dgmltn.markit.domain.geometry.Point
 import com.dgmltn.markit.domain.marks.Handle
 import com.dgmltn.markit.domain.marks.HandleKind
+import com.dgmltn.markit.domain.marks.encloses
 import com.dgmltn.markit.domain.marks.hitHandle
 import com.dgmltn.markit.domain.marks.hitMark
-import com.dgmltn.markit.domain.marks.isRoughlyClosed
 import com.dgmltn.markit.domain.marks.selectionHandles
 import com.dgmltn.markit.domain.model.ArrowMark
 import com.dgmltn.markit.domain.model.EditorDocument
@@ -38,8 +38,8 @@ data class HandleGesture(
 
 data class PinchGesture(val id: MarkId, override val live: EditorDocument) : SelectionGesture
 
-val EditorState.canFill: Boolean
-    get() = (selectedMark as? StrokeMark)?.let { isRoughlyClosed(it.points) } == true
+val EditorState.canCover: Boolean
+    get() = (selectedMark as? StrokeMark)?.let { encloses(it.points) } == true
 
 internal val EditorState.selectedMark: Mark?
     get() = selection?.let { id -> document.marks.firstOrNull { it.id == id } }

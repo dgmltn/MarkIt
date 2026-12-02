@@ -18,10 +18,15 @@
     <string name="color_black">Black</string>
     <string name="color_blue">Blue</string>
     <string name="color_green">Green</string>
+    <string name="color_purple">Purple</string>
+    <string name="change_color">Change color</string>
     <string name="color_custom">Custom color</string>
 
     <string name="pen_thickness">Pen thickness</string>
     <string name="arrow_thickness">Arrow thickness</string>
+    <string name="ink_solid">Solid</string>
+    <string name="ink_highlight">Highlight</string>
+    <string name="ink_blur">Blur</string>
 
     <string name="color_picker_hue">Hue</string>
     <string name="color_picker_saturation_value">Saturation and brightness</string>
@@ -30,7 +35,9 @@
 
     <string name="photo_unreadable">This photo can\'t be opened</string>
     <string name="pick_again">Pick again</string>
-    <string name="fill">Fill</string>
+    <string name="cover_line">Line only</string>
+    <string name="cover_inside">Fill inside</string>
+    <string name="cover_outside">Cover outside</string>
     <string name="duplicate">Duplicate</string>
     <string name="bring_to_front">Bring to front</string>
     <string name="delete">Delete</string>
@@ -39,6 +46,7 @@
     <string name="flip">Flip</string>
 
     <string name="hint_shape">Drag handles to resize · twist to rotate</string>
+    <string name="hint_swatches">Hold a color to change it</string>
     <string name="hint_arrow">Drag ends to move · drag the middle to bend</string>
 
     <string name="aspect_free">Free</string>

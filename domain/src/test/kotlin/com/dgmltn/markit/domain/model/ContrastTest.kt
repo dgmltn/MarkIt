@@ -17,6 +17,7 @@ internal class ContrastTest {
                 Palette.Black to false,
                 Palette.Blue to false,
                 Palette.Green to true,
+                Palette.Purple to false,
             ),
             light,
         )

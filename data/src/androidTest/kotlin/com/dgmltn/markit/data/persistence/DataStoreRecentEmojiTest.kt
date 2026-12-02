@@ -247,7 +247,7 @@ class DataStoreRecentEmojiTest {
     /** Runs [block] on a store over [file], made as the app makes it, then closes the store. */
     private suspend fun withRecents(block: suspend (DataStoreRecentEmoji) -> Unit) {
         val job = Job()
-        val store = recentEmojiDataStore(CoroutineScope(Dispatchers.IO + job)) { file }
+        val store = resettableDataStore(CoroutineScope(Dispatchers.IO + job)) { file }
         try {
             block(DataStoreRecentEmoji(store))
         } finally {

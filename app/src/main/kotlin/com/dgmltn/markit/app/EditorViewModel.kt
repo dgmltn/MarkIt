@@ -21,6 +21,7 @@ import com.dgmltn.markit.domain.ports.ImageSource
 import com.dgmltn.markit.domain.ports.ImageUnreadableException
 import com.dgmltn.markit.domain.ports.PhotoAccess
 import com.dgmltn.markit.domain.ports.RecentEmoji
+import com.dgmltn.markit.domain.ports.SwatchColors
 import com.dgmltn.markit.domain.ports.TextMeasurer
 import java.io.IOException
 import java.util.UUID
@@ -80,6 +81,7 @@ class EditorViewModel(
     private val measurer: TextMeasurer,
     private val recents: RecentEmoji,
     private val access: PhotoAccess,
+    swatchColors: SwatchColors,
 ) : ViewModel() {
     private val _state = MutableStateFlow<ScreenState>(ScreenState.Starting)
     val state: StateFlow<ScreenState> = _state.asStateFlow()
@@ -90,7 +92,10 @@ class EditorViewModel(
             .map { it.toImmutableList() }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(), persistentListOf())
 
-    private val restorer = StoredEditRestorer(documents, source, access)
+    /** The colours the trays offer. */
+    val swatches = Swatches(swatchColors, viewModelScope, ::onIntent)
+
+    private val restorer = StoredEditRestorer(documents, source, access, swatches::load)
     private val shareActions =
         ShareActions(exporter, saver, sharer, clipboard, viewModelScope, ::onIntent)
     private var loadJob: Job? = null
@@ -180,7 +185,10 @@ class EditorViewModel(
                     val document = blankDocument(ref, image)
                     documents.save(document)
                     replaced?.let(access::release)
-                    ScreenState.Editing(initialEditorState(document, image.fullSize), image)
+                    ScreenState.Editing(
+                        initialEditorState(document, image.fullSize, swatches = swatches.load()),
+                        image,
+                    )
                 } catch (e: ImageUnreadableException) {
                     log.w(e) { "Could not open the photo" }
                     documents.clear()
@@ -296,6 +304,7 @@ class EditorViewModel(
         if (intent is EditorIntent.PlaceSticker) {
             viewModelScope.launch { recents.recordPlaced(intent.content) }
         }
+        if (intent is EditorIntent.SelectTool) swatches.toolSelected(intent.tool)
     }
 }
 

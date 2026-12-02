@@ -41,7 +41,7 @@ internal class UndoCoverageTest : EditorTestBase() {
             },
             Case("recolour", selectSquare) { listOf(EditorIntent.SetColor(Palette.Blue)) },
             Case("width", selectSquare) { listOf(EditorIntent.SetWidth(3f)) },
-            Case("fill", selectSquare) { listOf(EditorIntent.ToggleFill) },
+            Case("fill", selectSquare) { listOf(EditorIntent.CycleCover) },
             Case("duplicate", selectSquare) { listOf(EditorIntent.Duplicate) },
             Case("front", selectSquare) { listOf(EditorIntent.BringToFront) },
             Case("delete", selectSquare) { listOf(EditorIntent.Delete) },

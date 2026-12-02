@@ -7,8 +7,8 @@ private const val NEAR_WEIGHT = 0.75f
 private const val FAR_WEIGHT = 0.25f
 private const val SMOOTHING_ITERATIONS = 2
 private const val MIN_SMOOTHABLE_POINTS = 3
-private const val MIN_CLOSED_POINTS = 8
-private const val CLOSED_GAP_FRACTION = 0.2f
+internal const val MIN_CLOSED_POINTS = 8
+internal const val CLOSED_GAP_FRACTION = 0.2f
 
 /** Chaikin corner cutting; the first and last points stay where they are. */
 fun smoothStroke(raw: List<Point>): List<Point> {
