@@ -50,7 +50,8 @@ internal class UndoCoverageTest : EditorTestBase() {
             },
             Case("straighten", selectBentArrow) { listOf(EditorIntent.ToggleCurve) },
             Case("arrow end", selectArrow) { dragIntents(arrow.end, Point(320f, 260f)) },
-            Case("head", selectArrow) { listOf(EditorIntent.CycleHead) },
+            Case("end head", selectArrow) { listOf(EditorIntent.CycleEndHead) },
+            Case("start head", selectArrow) { listOf(EditorIntent.CycleStartHead) },
             Case("flip", selectSticker) { listOf(EditorIntent.FlipSticker) },
             Case("text edit", emptyList()) {
                 listOf(

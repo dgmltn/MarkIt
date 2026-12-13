@@ -36,6 +36,7 @@ import com.dgmltn.markit.domain.editor.EditorState
 import com.dgmltn.markit.domain.editor.Hint
 import com.dgmltn.markit.domain.editor.canCover
 import com.dgmltn.markit.domain.marks.selectionHandles
+import com.dgmltn.markit.domain.model.ArrowHead
 import com.dgmltn.markit.domain.model.ArrowMark
 import com.dgmltn.markit.domain.model.Cover
 import com.dgmltn.markit.domain.model.Mark
@@ -296,15 +297,20 @@ private fun barActions(
         is ArrowMark ->
             persistentListOf(
                 BarAction(
+                    mark.startHead.startIcon,
+                    stringResource(R.string.start_head),
+                    { onIntent(EditorIntent.CycleStartHead) },
+                ),
+                BarAction(
                     icon = MarkItIcons.Curve,
                     label = stringResource(R.string.curve),
                     onClick = { onIntent(EditorIntent.ToggleCurve) },
                     active = editor.curveActive(mark),
                 ),
                 BarAction(
-                    MarkItIcons.HeadStyle,
-                    stringResource(R.string.head_style),
-                    { onIntent(EditorIntent.CycleHead) },
+                    mark.head.endIcon,
+                    stringResource(R.string.end_head),
+                    { onIntent(EditorIntent.CycleEndHead) },
                 ),
                 duplicate,
                 delete,
@@ -322,6 +328,26 @@ private fun barActions(
             )
     }
 }
+
+private val ArrowHead.startIcon: ImageVector
+    get() =
+        when (this) {
+            ArrowHead.Filled -> MarkItIcons.StartHeadFilled
+            ArrowHead.Open -> MarkItIcons.StartHeadOpen
+            ArrowHead.None -> MarkItIcons.StartHeadNone
+            ArrowHead.FilledReversed -> MarkItIcons.StartHeadFilledReversed
+            ArrowHead.OpenReversed -> MarkItIcons.StartHeadOpenReversed
+        }
+
+private val ArrowHead.endIcon: ImageVector
+    get() =
+        when (this) {
+            ArrowHead.Filled -> MarkItIcons.EndHeadFilled
+            ArrowHead.Open -> MarkItIcons.EndHeadOpen
+            ArrowHead.None -> MarkItIcons.EndHeadNone
+            ArrowHead.FilledReversed -> MarkItIcons.EndHeadFilledReversed
+            ArrowHead.OpenReversed -> MarkItIcons.EndHeadOpenReversed
+        }
 
 private val Cover.icon: ImageVector
     get() =

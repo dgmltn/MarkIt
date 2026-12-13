@@ -184,6 +184,7 @@ class FileDocumentStoreTest {
                         head = ArrowHead.Open,
                         color = ArgbColor(0xFFFFD60A.toInt()),
                         width = 12f,
+                        startHead = ArrowHead.Filled,
                     ),
                     TextMark(
                         id = MarkId("text"),

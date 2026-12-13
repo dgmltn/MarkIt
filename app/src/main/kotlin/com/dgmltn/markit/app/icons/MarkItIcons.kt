@@ -56,6 +56,10 @@ private const val CIRCLE_R8 = "M4 12a8 8 0 1 0 16 0a8 8 0 1 0-16 0"
 private const val SQUARE_AROUND_CIRCLE =
     "M6 3h12a3 3 0 0 1 3 3v12a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3z" +
         "M6.5 12a5.5 5.5 0 1 0 11 0a5.5 5.5 0 1 0-11 0"
+private const val FILLED_LEFT = "M5 12l7-5v10z"
+private const val FILLED_RIGHT = "M19 12l-7-5v10z"
+private const val FILLED_LEFT_REVERSED = "M5 7l7 5-7 5z"
+private const val FILLED_RIGHT_REVERSED = "M19 7l-7 5 7 5z"
 private const val CIRCLE_R7_AT_11 = "M4 11a7 7 0 1 0 14 0a7 7 0 1 0-14 0"
 private const val COPY_FRONT =
     "M11 9h9a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-9a2 2 0 0 1-2-2v-9a2 2 0 0 1 2-2z"
@@ -94,7 +98,18 @@ object MarkItIcons {
     val BringToFront =
         icon("BringToFront", "M12 2l10 5-10 5L2 7z", "M2 17l10 5 10-5", "M2 12l10 5 10-5")
     val Curve = icon("Curve", "M4 20C4 8 12 4 20 4")
-    val HeadStyle = icon("HeadStyle", "M5 12h14", "M13 6l6 6-6 6")
+    val StartHeadFilled = icon("StartHeadFilled", "M12 12h7", FILLED_LEFT, filled = FILLED_LEFT)
+    val StartHeadOpen = icon("StartHeadOpen", "M5 12h14", "M11 6l-6 6 6 6")
+    val StartHeadNone = icon("StartHeadNone", "M5 12h14", "M5 8v8")
+    val StartHeadFilledReversed =
+        icon("StartHeadFilledReversed", "M12 12h7", FILLED_LEFT_REVERSED, filled = FILLED_LEFT_REVERSED)
+    val StartHeadOpenReversed = icon("StartHeadOpenReversed", "M11 12h8", "M5 6l6 6-6 6")
+    val EndHeadFilled = icon("EndHeadFilled", "M5 12h7", FILLED_RIGHT, filled = FILLED_RIGHT)
+    val EndHeadOpen = icon("EndHeadOpen", "M5 12h14", "M13 6l6 6-6 6")
+    val EndHeadNone = icon("EndHeadNone", "M5 12h14", "M19 8v8")
+    val EndHeadFilledReversed =
+        icon("EndHeadFilledReversed", "M5 12h7", FILLED_RIGHT_REVERSED, filled = FILLED_RIGHT_REVERSED)
+    val EndHeadOpenReversed = icon("EndHeadOpenReversed", "M5 12h8", "M19 6l-6 6 6 6")
     val FlipSticker = icon("FlipSticker", MIRROR_AXIS, MIRROR_LEFT, MIRROR_RIGHT)
 
     val ShieldCheck =

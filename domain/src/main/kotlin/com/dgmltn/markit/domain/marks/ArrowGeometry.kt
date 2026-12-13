@@ -3,40 +3,65 @@ package com.dgmltn.markit.domain.marks
 import com.dgmltn.markit.domain.geometry.Point
 import com.dgmltn.markit.domain.model.ArrowHead
 import com.dgmltn.markit.domain.model.ArrowMark
+import com.dgmltn.markit.domain.model.reversed
 import kotlin.math.hypot
 
 private const val HEAD_LENGTH_FACTOR = 3.5f
 private const val HEAD_HALF_SPREAD_FACTOR = 2f
 private const val SHAFT_OVERLAP = 0.8f
+private const val REVERSED_SHAFT_OVERLAP = 0.5f
 private const val MIDPOINT_T = 0.5f
 private const val CONTROL_WEIGHT = 2f
 private const val CURVE_SEGMENTS = 24
 
-data class ArrowShape(
+/** One end of an arrow: its barbs around [tip], and where the shaft stops short of it. */
+data class ArrowTip(
     val shaftEnd: Point,
     val tip: Point,
     val left: Point,
     val right: Point,
+) {
+    val barbs: List<Point>
+        get() = listOf(left, tip, right)
+}
+
+data class ArrowShape(
+    val start: ArrowTip,
+    val end: ArrowTip,
     val control: Point?,
 )
 
 fun arrowShape(mark: ArrowMark): ArrowShape {
-    val tip = mark.end
-    val tangent = tip - (mark.bend ?: mark.start)
+    val control = mark.bend
+    return ArrowShape(
+        start = arrowTip(mark.start, control ?: mark.end, mark.startHead, mark.width),
+        end = arrowTip(mark.end, control ?: mark.start, mark.head, mark.width),
+        control = control,
+    )
+}
+
+/**
+ * The head at [end], pointing away from [from], or back towards it when reversed. A reversed head
+ * spreads its barbs at [end] and the shaft stops inside it, so nothing pokes out behind.
+ */
+private fun arrowTip(end: Point, from: Point, head: ArrowHead, width: Float): ArrowTip {
+    val tangent = end - from
     val length = hypot(tangent.x, tangent.y)
     val direction = if (length == 0f) Point(1f, 0f) else tangent * (1f / length)
-    val base = tip - direction * (HEAD_LENGTH_FACTOR * mark.width)
-    val spread = Point(direction.y, -direction.x) * (HEAD_HALF_SPREAD_FACTOR * mark.width)
+    val headLength = HEAD_LENGTH_FACTOR * width
+    val spread = Point(direction.y, -direction.x) * (HEAD_HALF_SPREAD_FACTOR * width)
+    val (tip, base) =
+        if (head.reversed) end - direction * headLength to end
+        else end to end - direction * headLength
     val shaftEnd =
-        if (mark.head == ArrowHead.None) tip
-        else tip - direction * (HEAD_LENGTH_FACTOR * mark.width * SHAFT_OVERLAP)
-    return ArrowShape(
-        shaftEnd = shaftEnd,
-        tip = tip,
-        left = base + spread,
-        right = base - spread,
-        control = mark.bend,
-    )
+        when (head) {
+            ArrowHead.None,
+            ArrowHead.OpenReversed -> tip
+            ArrowHead.FilledReversed -> end - direction * (headLength * REVERSED_SHAFT_OVERLAP)
+            ArrowHead.Filled,
+            ArrowHead.Open -> end - direction * (headLength * SHAFT_OVERLAP)
+        }
+    return ArrowTip(shaftEnd = shaftEnd, tip = tip, left = base + spread, right = base - spread)
 }
 
 fun arrowMidpoint(mark: ArrowMark): Point = arrowPoint(mark, MIDPOINT_T)

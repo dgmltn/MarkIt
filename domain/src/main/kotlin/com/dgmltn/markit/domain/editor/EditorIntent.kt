@@ -71,7 +71,11 @@ sealed interface EditorIntent {
 
     data object ToggleCurve : EditorIntent
 
-    data object CycleHead : EditorIntent
+    /** The head at the arrow's start goes filled, open, none. */
+    data object CycleStartHead : EditorIntent
+
+    /** The head at the arrow's end goes filled, open, none. */
+    data object CycleEndHead : EditorIntent
 
     data object FlipSticker : EditorIntent
 

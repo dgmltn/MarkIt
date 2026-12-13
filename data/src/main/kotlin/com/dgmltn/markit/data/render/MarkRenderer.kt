@@ -10,6 +10,7 @@ import com.dgmltn.markit.domain.geometry.Point
 import com.dgmltn.markit.domain.geometry.Size
 import com.dgmltn.markit.domain.geometry.Transform2D
 import com.dgmltn.markit.domain.marks.ArrowShape
+import com.dgmltn.markit.domain.marks.ArrowTip
 import com.dgmltn.markit.domain.marks.arrowShape
 import com.dgmltn.markit.domain.model.ArrowHead
 import com.dgmltn.markit.domain.model.ArrowMark
@@ -129,14 +130,14 @@ class MarkRenderer(private val stickers: StickerBitmapFactory) {
     private fun drawArrow(canvas: Canvas, mark: ArrowMark) {
         val shape = arrowShape(mark)
         val scratch = drawScratch.get()
-        val barbs = listOf(shape.left, shape.tip, shape.right)
         val bounds =
             scratch.bounds.apply {
                 set(mark.start.x, mark.start.y, mark.start.x, mark.start.y)
-                for (point in barbs + listOfNotNull(shape.control)) union(point.x, point.y)
+                val points = shape.start.barbs + shape.end.barbs + listOfNotNull(shape.control)
+                for (point in points) union(point.x, point.y)
             }
         canvas.asOneTint(mark.color.argb, bounds.outsetBy(mark.width)) { color ->
-            drawArrow(canvas, mark, shape, barbs, color)
+            drawArrow(canvas, mark, shape, color)
         }
     }
 
@@ -144,17 +145,16 @@ class MarkRenderer(private val stickers: StickerBitmapFactory) {
         canvas: Canvas,
         mark: ArrowMark,
         shape: ArrowShape,
-        barbs: List<Point>,
         color: Int,
     ) {
         val scratch = drawScratch.get()
         val stroke = scratch.stroke(color, mark.width)
-        // The open barbs meet only at the tip, so the shaft runs all the way there.
-        val shaftEnd = if (mark.head == ArrowHead.Open) shape.tip else shape.shaftEnd
+        val shaftStart = shape.start.shaftStop(mark.startHead)
+        val shaftEnd = shape.end.shaftStop(mark.head)
         val shaft =
             scratch.path.apply {
                 rewind()
-                moveTo(mark.start.x, mark.start.y)
+                moveTo(shaftStart.x, shaftStart.y)
                 val control = shape.control
                 if (control == null) {
                     lineTo(shaftEnd.x, shaftEnd.y)
@@ -163,14 +163,8 @@ class MarkRenderer(private val stickers: StickerBitmapFactory) {
                 }
             }
         canvas.drawPath(shaft, stroke)
-        when (mark.head) {
-            ArrowHead.Filled -> {
-                val head = scratch.closed.tracing(barbs).apply { close() }
-                canvas.drawPath(head, scratch.fill(color))
-            }
-            ArrowHead.Open -> canvas.drawPath(scratch.closed.tracing(barbs), stroke)
-            ArrowHead.None -> Unit
-        }
+        canvas.drawHead(scratch, shape.start, mark.startHead, stroke)
+        canvas.drawHead(scratch, shape.end, mark.head, stroke)
     }
 
     private fun drawSticker(
@@ -239,6 +233,25 @@ internal class DrawScratch {
 internal val drawScratch = ThreadLocal.withInitial { DrawScratch() }
 
 /** Replaces this path with a polyline through [points]; a single point makes a dot. */
+/** The open barbs meet only at the tip, so the shaft runs all the way there. */
+private fun ArrowTip.shaftStop(head: ArrowHead): Point = if (head == ArrowHead.Open) tip else shaftEnd
+
+private fun Canvas.drawHead(
+    scratch: DrawScratch,
+    tip: ArrowTip,
+    head: ArrowHead,
+    stroke: Paint,
+) {
+    when (head) {
+        ArrowHead.Filled,
+        ArrowHead.FilledReversed ->
+            drawPath(scratch.closed.tracing(tip.barbs).apply { close() }, scratch.fill(stroke.color))
+        ArrowHead.Open,
+        ArrowHead.OpenReversed -> drawPath(scratch.closed.tracing(tip.barbs), stroke)
+        ArrowHead.None -> Unit
+    }
+}
+
 internal fun Path.tracing(points: List<Point>): Path = apply {
     rewind()
     val first = points.first()

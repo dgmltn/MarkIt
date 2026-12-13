@@ -42,7 +42,8 @@
     <string name="bring_to_front">Bring to front</string>
     <string name="delete">Delete</string>
     <string name="curve">Curve</string>
-    <string name="head_style">Head style</string>
+    <string name="start_head">Start head</string>
+    <string name="end_head">End head</string>
     <string name="flip">Flip</string>
 
     <string name="hint_shape">Drag handles to resize · twist to rotate</string>

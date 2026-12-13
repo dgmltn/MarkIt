@@ -98,6 +98,15 @@ class HitTestingTest {
     }
 
     @Test
+    fun aStartHeadIsHitOnlyWhenTheArrowHasOne() {
+        val barb = Point(30f, 15f)
+
+        assertNull(hitMark(listOf(arrow), barb, 0f, FixedMeasurer))
+        val twoHeaded = arrow.copy(startHead = ArrowHead.Filled)
+        assertEquals(arrow.id, hitMark(listOf(twoHeaded), barb, 0f, FixedMeasurer))
+    }
+
+    @Test
     fun aBentArrowIsHitAlongItsCurve() {
         val bent = arrow.copy(bend = bendForMidpoint(arrow.start, arrow.end, Point(100f, 80f)))
 

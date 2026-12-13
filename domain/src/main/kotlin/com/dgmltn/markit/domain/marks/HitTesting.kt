@@ -3,6 +3,7 @@ package com.dgmltn.markit.domain.marks
 import com.dgmltn.markit.domain.geometry.Point
 import com.dgmltn.markit.domain.geometry.Rect
 import com.dgmltn.markit.domain.geometry.Transform2D
+import com.dgmltn.markit.domain.model.ArrowHead
 import com.dgmltn.markit.domain.model.ArrowMark
 import com.dgmltn.markit.domain.model.Mark
 import com.dgmltn.markit.domain.model.MarkId
@@ -36,8 +37,7 @@ fun Mark.localBounds(measurer: TextMeasurer): Rect =
         }
         is StickerMark -> Rect(-size / 2f, -size / 2f, size / 2f, size / 2f)
         is ArrowMark -> {
-            val shape = arrowShape(this)
-            val all = sampleArrow(this) + listOf(shape.left, shape.right, shape.tip)
+            val all = sampleArrow(this) + headPolygons(this).flatten()
             Rect(all.minOf { it.x }, all.minOf { it.y }, all.maxOf { it.x }, all.maxOf { it.y })
         }
     }
@@ -62,9 +62,17 @@ private fun hitsStroke(mark: StrokeMark, p: Point, slop: Float): Boolean {
 }
 
 private fun hitsArrow(mark: ArrowMark, p: Point, slop: Float): Boolean {
-    val shape = arrowShape(mark)
-    if (pointInPolygon(p, listOf(shape.tip, shape.left, shape.right))) return true
+    if (headPolygons(mark).any { pointInPolygon(p, it) }) return true
     return distanceToPolyline(p, sampleArrow(mark)) <= mark.width * HALF + slop
+}
+
+/** The end head always counts, as it always has; the start head only when there is one. */
+private fun headPolygons(mark: ArrowMark): List<List<Point>> {
+    val shape = arrowShape(mark)
+    return listOfNotNull(
+        shape.end.barbs,
+        shape.start.barbs.takeIf { mark.startHead != ArrowHead.None },
+    )
 }
 
 private fun hitsBox(

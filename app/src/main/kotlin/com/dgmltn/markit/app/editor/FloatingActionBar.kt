@@ -152,12 +152,45 @@ private fun Preview_FloatingActionBar_Shape() {
 
 @Preview
 @Composable
+private fun Preview_FloatingActionBar_EveryStartHead() {
+    MarkItPreview {
+        FloatingActionBar(
+            persistentListOf(
+                BarAction(MarkItIcons.StartHeadFilled, "Start head", {}),
+                BarAction(MarkItIcons.StartHeadOpen, "Start head", {}),
+                BarAction(MarkItIcons.StartHeadFilledReversed, "Start head", {}),
+                BarAction(MarkItIcons.StartHeadOpenReversed, "Start head", {}),
+                BarAction(MarkItIcons.StartHeadNone, "Start head", {}),
+            ),
+        )
+    }
+}
+
+@Preview
+@Composable
+private fun Preview_FloatingActionBar_EveryEndHead() {
+    MarkItPreview {
+        FloatingActionBar(
+            persistentListOf(
+                BarAction(MarkItIcons.EndHeadFilled, "End head", {}),
+                BarAction(MarkItIcons.EndHeadOpen, "End head", {}),
+                BarAction(MarkItIcons.EndHeadFilledReversed, "End head", {}),
+                BarAction(MarkItIcons.EndHeadOpenReversed, "End head", {}),
+                BarAction(MarkItIcons.EndHeadNone, "End head", {}),
+            ),
+        )
+    }
+}
+
+@Preview
+@Composable
 private fun Preview_FloatingActionBar_ArrowCurving() {
     MarkItPreview {
         FloatingActionBar(
             persistentListOf(
+                BarAction(MarkItIcons.StartHeadNone, "Start head", {}),
                 BarAction(MarkItIcons.Curve, "Curve", {}, active = true),
-                BarAction(MarkItIcons.HeadStyle, "Head style", {}),
+                BarAction(MarkItIcons.EndHeadFilled, "End head", {}),
                 BarAction(MarkItIcons.Duplicate, "Duplicate", {}),
                 BarAction(MarkItIcons.Trash, "Delete", {}),
             ),

@@ -59,6 +59,7 @@ val StrokeMark.cover: Cover
 fun StrokeMark.withCover(cover: Cover): StrokeMark =
     copy(fill = cover == Cover.Inside, invert = cover == Cover.Outside)
 
+/** [head] is the head at [end]; [startHead] the one at [start]. */
 @Serializable
 data class ArrowMark(
     override val id: MarkId,
@@ -68,6 +69,7 @@ data class ArrowMark(
     val head: ArrowHead,
     val color: ArgbColor,
     val width: Float,
+    val startHead: ArrowHead = ArrowHead.None,
 ) : Mark
 
 /** [fontSize] is in image pixels at scale 1; the text is laid out centred on the local origin. */

@@ -29,11 +29,17 @@ fun ArgbColor.withOpacity(opacity: Float): ArgbColor {
 
 @JvmInline @Serializable value class ImageRef(val uri: String)
 
+/** A reversed head points back along the shaft, its barbs spread at the arrow's end. */
 enum class ArrowHead {
     Filled,
     Open,
     None,
+    FilledReversed,
+    OpenReversed,
 }
+
+val ArrowHead.reversed: Boolean
+    get() = this == ArrowHead.FilledReversed || this == ArrowHead.OpenReversed
 
 enum class TextStyleKind {
     Plain,

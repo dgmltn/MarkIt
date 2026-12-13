@@ -2,7 +2,6 @@ package com.dgmltn.markit.domain.editor
 
 import com.dgmltn.markit.domain.geometry.Point
 import com.dgmltn.markit.domain.marks.encloses
-import com.dgmltn.markit.domain.model.ArrowHead
 import com.dgmltn.markit.domain.model.ArrowMark
 import com.dgmltn.markit.domain.model.Cover
 import com.dgmltn.markit.domain.model.EditorDocument
@@ -49,17 +48,6 @@ internal fun EditorState.bringToFront(): EditorState {
 internal fun EditorState.delete(): EditorState {
     val mark = selectedMark ?: return this
     return commitMarks(history.present.marks.filter { it.id != mark.id }).copy(selection = null)
-}
-
-internal fun EditorState.cycleHead(): EditorState {
-    val arrow = selectedMark as? ArrowMark ?: return this
-    val next =
-        when (arrow.head) {
-            ArrowHead.Filled -> ArrowHead.Open
-            ArrowHead.Open -> ArrowHead.None
-            ArrowHead.None -> ArrowHead.Filled
-        }
-    return commitMark(arrow.copy(head = next))
 }
 
 /** Replaces the mark with [mark]'s id in the present document, as one history step. */

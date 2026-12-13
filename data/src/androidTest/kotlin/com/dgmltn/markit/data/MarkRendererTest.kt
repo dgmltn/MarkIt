@@ -306,6 +306,48 @@ class MarkRendererTest {
     }
 
     @Test
+    fun aStartHeadDrawsAtTheStartAsWellAsTheEnd() {
+        val arrow =
+            ArrowMark(
+                id = MarkId("arrow"),
+                start = Point(20f, 100f),
+                end = Point(180f, 100f),
+                bend = null,
+                head = ArrowHead.Filled,
+                color = red,
+                width = 8f,
+            )
+        val startProbe = Point(20f + 3f * 8f, 100f - 1.5f * 8f)
+        val endProbe = Point(180f - 3f * 8f, 100f - 1.5f * 8f)
+        val plain = render(arrow)
+        assertEquals(Color.TRANSPARENT, plain.getPixel(startProbe.x.toInt(), startProbe.y.toInt()))
+
+        val both = render(arrow.copy(startHead = ArrowHead.Filled))
+        assertEquals(Color.RED, both.getPixel(startProbe.x.toInt(), startProbe.y.toInt()))
+        assertEquals(Color.RED, both.getPixel(endProbe.x.toInt(), endProbe.y.toInt()))
+    }
+
+    @Test
+    fun aReversedStartHeadSpreadsAtTheStartWithNothingBehindIt() {
+        val arrow =
+            ArrowMark(
+                id = MarkId("arrow"),
+                start = Point(40f, 100f),
+                end = Point(180f, 100f),
+                bend = null,
+                head = ArrowHead.Filled,
+                color = red,
+                width = 8f,
+                startHead = ArrowHead.FilledReversed,
+            )
+        val bitmap = render(arrow)
+
+        assertEquals(Color.RED, bitmap.getPixel(42, 100 - 12))
+        assertEquals(Color.RED, bitmap.getPixel(60, 100))
+        assertEquals(Color.TRANSPARENT, bitmap.getPixel(40 - 6, 100))
+    }
+
+    @Test
     fun aBoxTextMarkDrawsItsBoxInTheColourAroundTheCentre() {
         val text =
             TextMark(

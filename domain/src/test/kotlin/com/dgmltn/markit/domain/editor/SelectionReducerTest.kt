@@ -319,7 +319,7 @@ internal class SelectionReducerTest : EditorTestBase() {
             initial()
                 .apply(
                     EditorIntent.Tap(arrowShaft),
-                    EditorIntent.CycleHead,
+                    EditorIntent.CycleEndHead,
                     EditorIntent.Undo,
                     EditorIntent.ToggleCurve,
                 )
@@ -452,15 +452,47 @@ internal class SelectionReducerTest : EditorTestBase() {
     }
 
     @Test
-    fun cycleHeadGoesFilledOpenNoneFilled() {
+    fun cycleEndHeadGoesThroughEveryHeadBackToFilled() {
         var state = reduce(initial(), EditorIntent.Tap(arrowShaft))
         val heads =
-            List(3) {
-                state = reduce(state, EditorIntent.CycleHead)
+            List(5) {
+                state = reduce(state, EditorIntent.CycleEndHead)
                 state.mark(arrow).head
             }
 
-        assertEquals(listOf(ArrowHead.Open, ArrowHead.None, ArrowHead.Filled), heads)
+        assertEquals(
+            listOf(
+                ArrowHead.Open,
+                ArrowHead.FilledReversed,
+                ArrowHead.OpenReversed,
+                ArrowHead.None,
+                ArrowHead.Filled,
+            ),
+            heads,
+        )
+    }
+
+    @Test
+    fun cycleStartHeadStartsFromNoneAndLeavesTheEndAlone() {
+        var state = reduce(initial(), EditorIntent.Tap(arrowShaft))
+        assertEquals(ArrowHead.None, state.mark(arrow).startHead)
+        val heads =
+            List(5) {
+                state = reduce(state, EditorIntent.CycleStartHead)
+                state.mark(arrow).startHead
+            }
+
+        assertEquals(
+            listOf(
+                ArrowHead.Filled,
+                ArrowHead.Open,
+                ArrowHead.FilledReversed,
+                ArrowHead.OpenReversed,
+                ArrowHead.None,
+            ),
+            heads,
+        )
+        assertEquals(ArrowHead.Filled, state.mark(arrow).head)
     }
 
     @Test
