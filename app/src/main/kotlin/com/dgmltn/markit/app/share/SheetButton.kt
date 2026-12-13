@@ -22,15 +22,13 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.dgmltn.markit.app.R
 import com.dgmltn.markit.app.icons.MarkItIcons
 import com.dgmltn.markit.app.theme.MarkItPreview
+import com.dgmltn.markit.app.theme.MarkItTheme
 import com.dgmltn.markit.app.theme.Tokens
 
 /** A pill button that shows a spinner in place of its icon while [busy]. */
@@ -46,8 +44,6 @@ fun SheetButton(
     background: Color = Tokens.NeutralContainer,
     content: Color = Tokens.Text,
     height: Dp = 52.dp,
-    fontSize: TextUnit = 15.sp,
-    fontWeight: FontWeight = FontWeight.SemiBold,
 ) {
     val text = stringResource(label)
     val preparing = stringResource(R.string.preparing)
@@ -78,7 +74,7 @@ fun SheetButton(
                 tint = content,
             )
         }
-        Text(text = text, color = content, fontSize = fontSize, fontWeight = fontWeight)
+        Text(text = text, color = content, style = MarkItTheme.typography.bodyStrong)
     }
 }
 

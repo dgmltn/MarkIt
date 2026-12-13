@@ -24,13 +24,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.dgmltn.markit.app.R
 import com.dgmltn.markit.app.icons.MarkItIcons
 import com.dgmltn.markit.app.theme.MarkItPreview
+import com.dgmltn.markit.app.theme.MarkItTheme
 import com.dgmltn.markit.app.theme.Tokens
 import com.dgmltn.markit.domain.editor.CropAspect
 
@@ -86,8 +85,8 @@ private fun AspectChip(
         Text(
             text = label,
             color = if (selected) Tokens.Background else Tokens.Text,
-            fontSize = 14.sp,
-            fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
+            style =
+                if (selected) MarkItTheme.typography.labelStrong else MarkItTheme.typography.label,
         )
     }
 }
@@ -111,7 +110,7 @@ private fun CropAction(
         if (icon != null) {
             Icon(icon, contentDescription = null, modifier = Modifier.size(22.dp), tint = color)
         }
-        Text(text = label, color = color, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+        Text(text = label, color = color, style = MarkItTheme.typography.labelStrong)
     }
 }
 

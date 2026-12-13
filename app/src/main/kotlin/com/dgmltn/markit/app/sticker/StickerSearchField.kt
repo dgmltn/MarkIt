@@ -22,14 +22,13 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.dgmltn.markit.app.R
 import com.dgmltn.markit.app.icons.MarkItIcons
 import com.dgmltn.markit.app.theme.LocalAccent
 import com.dgmltn.markit.app.theme.MarkItPreview
+import com.dgmltn.markit.app.theme.MarkItTheme
 import com.dgmltn.markit.app.theme.Tokens
 
 /** The sticker picker's search field, with a clear button while [query] is not empty. */
@@ -61,11 +60,12 @@ fun StickerSearchField(
             onValueChange = onQueryChange,
             modifier = Modifier.weight(1f).semantics { contentDescription = label },
             singleLine = true,
-            textStyle = TextStyle(color = Tokens.Text, fontSize = 15.sp),
+            textStyle = MarkItTheme.typography.body.copy(color = Tokens.Text),
             cursorBrush = SolidColor(LocalAccent.current.accent),
             decorationBox = { field ->
                 Box(contentAlignment = Alignment.CenterStart) {
-                    if (query.isEmpty()) Text(label, color = Tokens.Muted, fontSize = 15.sp)
+                    if (query.isEmpty())
+                        Text(label, color = Tokens.Muted, style = MarkItTheme.typography.body)
                     field()
                 }
             },

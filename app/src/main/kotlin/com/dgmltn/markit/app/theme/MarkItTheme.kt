@@ -38,3 +38,7 @@ fun MarkItTheme(content: @Composable () -> Unit) {
         MaterialTheme(colorScheme = colorScheme, content = content)
     }
 }
+
+object MarkItTheme {
+    val typography = MarkItTypography
+}

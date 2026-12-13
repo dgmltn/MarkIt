@@ -25,14 +25,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.dgmltn.markit.app.R
 import com.dgmltn.markit.app.icons.MarkItIcons
 import com.dgmltn.markit.app.theme.LocalAccent
 import com.dgmltn.markit.app.theme.MarkItPreview
+import com.dgmltn.markit.app.theme.MarkItTheme
 import com.dgmltn.markit.app.theme.Tokens
 import com.dgmltn.markit.domain.editor.Tool
 
@@ -87,7 +86,7 @@ private fun ToolbarItem(
             modifier = Modifier.size(24.dp),
             tint = content,
         )
-        Text(text = label, color = content, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+        Text(text = label, color = content, style = MarkItTheme.typography.captionStrong)
     }
 }
 

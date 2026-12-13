@@ -30,13 +30,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.dgmltn.markit.app.R
 import com.dgmltn.markit.app.icons.MarkItIcons
 import com.dgmltn.markit.app.theme.MarkItPreview
+import com.dgmltn.markit.app.theme.MarkItTheme
 import com.dgmltn.markit.app.theme.Tokens
 import com.dgmltn.markit.domain.editor.Palette
 import com.dgmltn.markit.domain.model.ArgbColor
@@ -131,8 +130,9 @@ private fun StyleSegments(
                     Text(
                         text = stringResource(kind.label),
                         color = if (isSelected) Tokens.Background else Tokens.Text,
-                        fontSize = 14.sp,
-                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
+                        style =
+                            if (isSelected) MarkItTheme.typography.labelStrong
+                            else MarkItTheme.typography.label,
                     )
                 }
             }

@@ -39,15 +39,14 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import com.dgmltn.markit.app.R
 import com.dgmltn.markit.app.theme.LocalAccent
 import com.dgmltn.markit.app.theme.MarkItPreview
+import com.dgmltn.markit.app.theme.MarkItTheme
 import com.dgmltn.markit.app.theme.Tokens
 import com.dgmltn.markit.domain.editor.Palette
 import com.dgmltn.markit.domain.model.ArgbColor
@@ -223,8 +222,7 @@ private fun DialogButton(
         Text(
             text = label,
             color = if (filled) accent.onAccent else Tokens.Text,
-            fontSize = 15.sp,
-            fontWeight = FontWeight.Bold,
+            style = MarkItTheme.typography.bodyStrong,
         )
     }
 }

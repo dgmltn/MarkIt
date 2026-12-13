@@ -26,14 +26,13 @@ import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.dgmltn.markit.app.R
 import com.dgmltn.markit.app.icons.MarkItIcons
 import com.dgmltn.markit.app.theme.LocalAccent
 import com.dgmltn.markit.app.theme.MarkItPreview
+import com.dgmltn.markit.app.theme.MarkItTheme
 import com.dgmltn.markit.app.theme.Tokens
 
 /**
@@ -124,8 +123,7 @@ private fun SharePill(
         Text(
             text = stringResource(R.string.share),
             color = accent.onAccent,
-            fontSize = 15.sp,
-            fontWeight = FontWeight.Bold,
+            style = MarkItTheme.typography.bodyStrong,
         )
     }
 }

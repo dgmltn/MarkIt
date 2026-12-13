@@ -26,15 +26,14 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.dgmltn.markit.app.R
 import com.dgmltn.markit.app.icons.MarkItIcons
 import com.dgmltn.markit.app.theme.LocalAccent
 import com.dgmltn.markit.app.theme.MarkItPreview
+import com.dgmltn.markit.app.theme.MarkItTheme
 import com.dgmltn.markit.app.theme.SheetGrabber
 import com.dgmltn.markit.app.theme.Tokens
 import com.dgmltn.markit.domain.editor.ActionStatus
@@ -111,8 +110,6 @@ fun ShareSheetContent(
             background = accent.accent,
             content = accent.onAccent,
             height = 56.dp,
-            fontSize = 17.sp,
-            fontWeight = FontWeight.Bold,
             modifier = Modifier.padding(top = 14.dp).fillMaxWidth(),
         )
         Row(
@@ -149,7 +146,7 @@ fun ShareSheetContent(
             text = stringResource(R.string.original_untouched),
             modifier = Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 16.dp),
             color = Tokens.Muted,
-            fontSize = 12.sp,
+            style = MarkItTheme.typography.caption,
             textAlign = TextAlign.Center,
         )
     }
@@ -165,8 +162,7 @@ private fun TitleRow(
         Text(
             text = stringResource(if (failed) R.string.share else R.string.ready_to_share),
             modifier = Modifier.weight(1f),
-            fontSize = 19.sp,
-            fontWeight = FontWeight.Bold,
+            style = MarkItTheme.typography.heading,
         )
         Box(
             modifier =
@@ -208,8 +204,7 @@ private fun MetadataChip(
         Text(
             text = stringResource(R.string.metadata_removed),
             color = Tokens.SuccessText,
-            fontSize = 13.sp,
-            fontWeight = FontWeight.SemiBold,
+            style = MarkItTheme.typography.labelStrong,
         )
     }
 }

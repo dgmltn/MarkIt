@@ -30,11 +30,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.core.graphics.createBitmap
 import com.dgmltn.markit.app.R
 import com.dgmltn.markit.app.ScreenState
@@ -44,6 +42,7 @@ import com.dgmltn.markit.app.sticker.EmojiCatalog
 import com.dgmltn.markit.app.sticker.StickerPickerSheet
 import com.dgmltn.markit.app.sticker.loadEmojiCatalog
 import com.dgmltn.markit.app.theme.MarkItPreview
+import com.dgmltn.markit.app.theme.MarkItTheme
 import com.dgmltn.markit.app.theme.Tokens
 import com.dgmltn.markit.app.tray.CropTray
 import com.dgmltn.markit.app.tray.DefaultSwatches
@@ -350,8 +349,7 @@ private fun AddStickerButton(
             Text(
                 stringResource(R.string.add_sticker),
                 color = Tokens.Text,
-                fontSize = 14.sp,
-                fontWeight = FontWeight.Bold,
+                style = MarkItTheme.typography.labelStrong,
             )
         }
     }
