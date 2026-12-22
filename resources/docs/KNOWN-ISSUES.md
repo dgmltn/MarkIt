@@ -20,8 +20,6 @@ No device older than Android 17 and no mid-range phone was available during the 
   picker is open (API 26–29).
 - **A 50 MP photo on a mid-range phone:** export time and memory. The out-of-memory retry
   (half, quarter, eighth scale) is tested only with simulated failures.
-- **The minified release build** has been built but never installed; restoring a stored edit
-  under R8 is unverified.
 - **Large screens:** at targetSdk 37 Android ignores the portrait lock on tablets and unfolded
   foldables. The editor and the start screen have been shown in landscape on one tablet only.
 - **Android 8–13, and 14 without SDK extension 15:** the start screen's prompt, shown there instead

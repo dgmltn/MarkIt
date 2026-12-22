@@ -100,8 +100,8 @@ Other documents:
 
 ## Status
 
-Version 0.3.0. MarkIt has been run on Pixel phones with Android 17 only. Older Android versions,
-very large photos on mid-range phones, tablets and the minified release build are untested; see
+Version 0.4.0. MarkIt has been run on Pixel phones with Android 17, one tablet, and Android 15 and
+16 emulators. Android 14 and older and very large photos on mid-range phones are untested; see
 [KNOWN-ISSUES.md](resources/docs/KNOWN-ISSUES.md).
 
 ## License
