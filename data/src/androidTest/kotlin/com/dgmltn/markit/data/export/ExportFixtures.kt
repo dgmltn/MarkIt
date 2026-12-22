@@ -5,6 +5,7 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Color
 import android.net.Uri
+import com.dgmltn.markit.data.image.PhotoCopies
 import com.dgmltn.markit.data.render.MarkRenderer
 import com.dgmltn.markit.data.render.StickerBitmapFactory
 import com.dgmltn.markit.domain.geometry.ImageTransform
@@ -24,8 +25,15 @@ import kotlinx.coroutines.Dispatchers
 /** Fixture files live in the app's cache and are removed by [clear]. */
 class ExportFixtures(val context: Context) {
     val dir = File(context.cacheDir, "export-test").apply { mkdirs() }
+    val copies = PhotoCopies(context)
     val shareCache = ShareCache(context, CoroutineScope(Dispatchers.Unconfined))
-    val exporter = AndroidImageExporter(context, MarkRenderer(StickerBitmapFactory()), shareCache)
+    val exporter =
+        AndroidImageExporter(
+            context,
+            MarkRenderer(StickerBitmapFactory()),
+            shareCache,
+            PhotoCopies(context),
+        )
 
     fun clear() {
         dir.deleteRecursively()

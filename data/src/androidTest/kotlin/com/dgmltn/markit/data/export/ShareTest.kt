@@ -1,5 +1,7 @@
 package com.dgmltn.markit.data.export
 
+import android.content.ComponentName
+import android.content.ContextWrapper
 import android.content.Intent
 import android.content.IntentSender
 import android.graphics.Bitmap
@@ -16,7 +18,9 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -40,7 +44,8 @@ class ShareTest {
         val exported =
             fixtures.exporter.render(fixtures.document(source, ImageTransform.full(Size(60f, 40f))))
 
-        val chooser = AndroidImageSharer(fixtures.context).chooserIntent(exported)
+        val chooser =
+            AndroidImageSharer(fixtures.context, fixtures.shareCache).chooserIntent(exported)
 
         assertEquals(Intent.ACTION_CHOOSER, chooser.action)
         assertTrue(chooser.flags and Intent.FLAG_ACTIVITY_NEW_TASK != 0, "new task")
@@ -62,6 +67,52 @@ class ShareTest {
         assertTrue(bytes.contentEquals(File(exported.path).readBytes()))
     }
 
+    /** The test manifest's stand-in for an activity of MarkIt's that takes photos in. */
+    @Test
+    fun theChooserLeavesMarkItOut() = runTest {
+        val source =
+            fixtures.write("own.jpg", fixtures.encode(solid(20, 10), Bitmap.CompressFormat.JPEG))
+        val exported =
+            fixtures.exporter.render(fixtures.document(source, ImageTransform.full(Size(20f, 10f))))
+
+        val chooser =
+            AndroidImageSharer(fixtures.context, fixtures.shareCache).chooserIntent(exported)
+
+        val excluded =
+            IntentCompat.getParcelableArrayExtra(
+                chooser,
+                Intent.EXTRA_EXCLUDE_COMPONENTS,
+                ComponentName::class.java,
+            )
+        assertEquals(
+            listOf(ComponentName(fixtures.context.packageName, "android.app.Activity")),
+            excluded?.toList(),
+        )
+    }
+
+    @Test
+    fun aSharedFileIsStillThereAfterTheNextStart() = runTest {
+        val source =
+            fixtures.write("kept.jpg", fixtures.encode(solid(20, 10), Bitmap.CompressFormat.JPEG))
+        val exported =
+            fixtures.exporter.render(fixtures.document(source, ImageTransform.full(Size(20f, 10f))))
+        val started = mutableListOf<Intent>()
+        val context =
+            object : ContextWrapper(fixtures.context) {
+                override fun getApplicationContext() = this
+
+                override fun startActivity(intent: Intent) {
+                    started += intent
+                }
+            }
+
+        AndroidImageSharer(context, fixtures.shareCache).share(exported)
+        ShareCache(fixtures.context, CoroutineScope(Dispatchers.Unconfined)).clearLeftovers()
+
+        assertEquals(listOf(Intent.ACTION_CHOOSER), started.map { it.action })
+        assertTrue(File(exported.path).exists())
+    }
+
     @Test
     fun aTargetPickedInTheChooserIsReported() {
         runBlocking {
@@ -74,7 +125,7 @@ class ShareTest {
                 fixtures.exporter.render(
                     fixtures.document(source, ImageTransform.full(Size(20f, 10f))),
                 )
-            val sharer = AndroidImageSharer(fixtures.context)
+            val sharer = AndroidImageSharer(fixtures.context, fixtures.shareCache)
 
             val chooser = sharer.chooserIntent(exported)
             val callback =

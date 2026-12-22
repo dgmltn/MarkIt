@@ -134,8 +134,9 @@ private fun rememberCaretBlink(): State<Float> =
             label = "caretAlpha",
         )
 
+/** The cropped photo with its marks over it, as [mapping] and the same [imageToView] place them. */
 @Suppress("LongParameterList")
-private fun drawPhotoAndMarks(
+internal fun drawPhotoAndMarks(
     canvas: Canvas,
     mapping: CanvasMapping,
     imageToView: Matrix,

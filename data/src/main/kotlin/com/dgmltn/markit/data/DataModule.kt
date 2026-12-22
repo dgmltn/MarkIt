@@ -8,6 +8,7 @@ import com.dgmltn.markit.data.export.AndroidImageSharer
 import com.dgmltn.markit.data.export.ShareCache
 import com.dgmltn.markit.data.image.AndroidImageSource
 import com.dgmltn.markit.data.image.AndroidPhotoAccess
+import com.dgmltn.markit.data.image.PhotoCopies
 import com.dgmltn.markit.data.persistence.DataStoreRecentEmoji
 import com.dgmltn.markit.data.persistence.DataStoreSwatchColors
 import com.dgmltn.markit.data.persistence.FileDocumentStore
@@ -38,13 +39,14 @@ val dataModule: Module = module {
     single<CoroutineScope> { CoroutineScope(SupervisorJob() + Dispatchers.IO) }
     single { StickerBitmapFactory() }
     single { MarkRenderer(get()) }
+    single { PhotoCopies(androidContext()) }
     single { ShareCache(androidContext(), get()) }
     single<TextMeasurer> { AndroidTextMeasurer() }
-    single<ImageSource> { AndroidImageSource(androidContext()) }
-    single<ImageExporter> { AndroidImageExporter(androidContext(), get(), get()) }
+    single<ImageSource> { AndroidImageSource(androidContext(), get()) }
+    single<ImageExporter> { AndroidImageExporter(androidContext(), get(), get(), get()) }
     single<ImageSaver> { AndroidImageSaver(androidContext()) }
-    single<ImageSharer> { AndroidImageSharer(androidContext()) }
-    single<PhotoAccess> { AndroidPhotoAccess(androidContext()) }
+    single<ImageSharer> { AndroidImageSharer(androidContext(), get()) }
+    single<PhotoAccess> { AndroidPhotoAccess(androidContext(), get()) }
     single<Clipboard> { AndroidClipboard(androidContext(), get()) }
     single<DocumentStore> { FileDocumentStore(File(androidContext().filesDir, "document.json")) }
     single<RecentEmoji> {

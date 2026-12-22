@@ -23,7 +23,9 @@ No device older than Android 17 and no mid-range phone was available during the 
 - **The minified release build** has been built but never installed; restoring a stored edit
   under R8 is unverified.
 - **Large screens:** at targetSdk 37 Android ignores the portrait lock on tablets and unfolded
-  foldables. The editor has never been shown in landscape.
+  foldables. The editor and the start screen have been shown in landscape on one tablet only.
+- **Android 8–13, and 14 without SDK extension 15:** the start screen's prompt, shown there instead
+  of the embedded photos, has run on an Android 15 emulator without the extension only.
 - **By hand only:** two-finger pinch and twist of marks and of the picture under the crop frame
   (including a turned frame's corner pulled to an edge), the haptic tick on the no-outline stop,
   pasting a copied photo into another app, a TalkBack pass over the trays, sliders and sheets.
@@ -37,16 +39,16 @@ No device older than Android 17 and no mid-range phone was available during the 
 - **An out-of-memory error while a sticker is first drawn on screen** is not caught.
 - **Copy, then the app dies within milliseconds:** the note of which file is on the clipboard has
   not reached disk, so the next start deletes it and the copied image will not paste.
-- **A share target picked after the app was killed with the chooser open** is not counted; the
-  edit reopens on the next launch.
+- **A share target picked after the app was killed with the chooser open** is not counted, so MarkIt
+  stays open behind the other app and the edit reopens on the next launch.
 - **A save cancelled in the instant after its last MediaStore call** keeps the photo while the
   app reports the save as cancelled.
 - **A photo handed to MarkIt during a restore and then replaced** keeps its persisted read
   access until the app is uninstalled.
 - **A photo whose access was revoked but is still listed as granted** shows "This photo can't be
   opened" on every launch until another photo is picked.
-- **A cold start with a handed-over photo** decodes the stored photo first, so a slow provider
-  delays the new one.
+- **A cold start with a handed-over photo** decodes the photo of an unfinished edit first, so a
+  slow provider delays the new one.
 - **A pick delivered after process death, once the restore has finished,** asks "Discard
   changes?" a second time.
 - **A launcher-icon tap while "Pick another photo" is open** returns to the editor, not the picker.
@@ -78,7 +80,12 @@ No device older than Android 17 and no mid-range phone was available during the 
 - The text-style ripple test waits 300 ms of real time and can flake on a slow device.
 - The stored document's `exported` key shares the JSON object with the document's own fields; a
   future document property of that name would collide.
-- Versions are held to stable releases by convention only; nothing checks it.
+- Versions are held to stable releases by convention only; nothing checks it. The one exception is
+  `photopicker-compose` 1.0.0-alpha02, which has no stable release; its API may change.
+- Seven colour dialog tests (`ColorPickerDialogTest`, `DrawTrayTest`, `StickerTrayTest`,
+  `SwatchRowTest`) fail on a 2560 x 1600 tablet in landscape; they pass on phone-sized emulators.
+- `aSettledMirroredStickerLooksAsItDidWhenTheMirrorWasBakedIn` fails on an Android 15 emulator,
+  where a colour channel differs by up to 11; it passes on an Android 16 one.
 - Gradle runs on JDK 17 because detekt 1.x cannot run on newer JDKs; compose-rules is held at
   0.4.28 for the same reason. The Compose BOM is 2026.09.00 with SDK 37.
 

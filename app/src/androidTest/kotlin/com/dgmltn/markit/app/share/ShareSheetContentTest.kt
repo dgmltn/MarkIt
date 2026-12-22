@@ -64,6 +64,20 @@ class ShareSheetContentTest {
     }
 
     @Test
+    fun aFinishedSaveAndCopyLeaveTheButtonsAsTheyWere() {
+        show(
+            ShareState(
+                export = ActionStatus.Done,
+                save = ActionStatus.Done,
+                copy = ActionStatus.Done,
+            ),
+        )
+
+        rule.onNodeWithText("Save to Photos").assertExists()
+        rule.onNodeWithText("Copy").assertExists()
+    }
+
+    @Test
     fun aFinishedExportIsTitledReadyToShare() {
         show(ShareState(export = ActionStatus.Done))
 

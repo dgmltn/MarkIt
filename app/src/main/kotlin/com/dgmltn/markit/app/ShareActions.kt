@@ -16,14 +16,11 @@ import com.dgmltn.markit.domain.ports.ImageUnreadableException
 import com.dgmltn.markit.domain.ports.SavedUri
 import java.io.IOException
 import kotlin.coroutines.cancellation.CancellationException
-import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 
-private val FeedbackDuration = 2.seconds
 private val log = Logger.withTag("ShareActions")
 
 /**
@@ -48,8 +45,6 @@ class ShareActions(
     private var export: Export? = null
     private var exportJob: Job? = null
     private var saveJob: Job? = null
-    private var saveFeedback: Job? = null
-    private var copyFeedback: Job? = null
 
     /** Starts whatever [intent] asks for, once [editor] has taken it in. */
     fun onReduced(intent: EditorIntent, editor: EditorState) {
@@ -58,10 +53,6 @@ class ShareActions(
             EditorIntent.RetryExport -> startExport(editor)
             EditorIntent.SaveToPhotos -> save(editor)
             EditorIntent.CopyImage -> copy(editor)
-            is EditorIntent.SaveFinished ->
-                if (intent.ok) saveFeedback = endLater(saveFeedback, EditorIntent.SaveFeedbackEnded)
-            is EditorIntent.CopyFinished ->
-                if (intent.ok) copyFeedback = endLater(copyFeedback, EditorIntent.CopyFeedbackEnded)
             else -> Unit
         }
     }
@@ -134,15 +125,6 @@ class ShareActions(
 
     private fun exportOf(editor: EditorState): Export? = export?.takeIf {
         it.document == editor.history.present
-    }
-
-    /** Sends [ended] after [FeedbackDuration], replacing the [pending] one. */
-    private fun endLater(pending: Job?, ended: EditorIntent): Job {
-        pending?.cancel()
-        return scope.launch {
-            delay(FeedbackDuration)
-            dispatch(ended)
-        }
     }
 }
 

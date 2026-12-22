@@ -25,7 +25,7 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class FailureMessagesTest {
     private val fixtures = ExportFixtures(ApplicationProvider.getApplicationContext())
-    private val source = AndroidImageSource(fixtures.context)
+    private val source = AndroidImageSource(fixtures.context, fixtures.copies)
 
     @AfterTest
     fun tearDown() {

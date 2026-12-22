@@ -121,6 +121,7 @@ dependencies {
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.androidx.lifecycle.viewmodel.compose)
     implementation(libs.androidx.core.ktx)
+    implementation(libs.androidx.photopicker.compose)
 
     implementation(libs.koin.core)
     implementation(libs.koin.android)

@@ -234,7 +234,8 @@ internal val drawScratch = ThreadLocal.withInitial { DrawScratch() }
 
 /** Replaces this path with a polyline through [points]; a single point makes a dot. */
 /** The open barbs meet only at the tip, so the shaft runs all the way there. */
-private fun ArrowTip.shaftStop(head: ArrowHead): Point = if (head == ArrowHead.Open) tip else shaftEnd
+private fun ArrowTip.shaftStop(head: ArrowHead): Point =
+    if (head == ArrowHead.Open) tip else shaftEnd
 
 private fun Canvas.drawHead(
     scratch: DrawScratch,
@@ -245,7 +246,10 @@ private fun Canvas.drawHead(
     when (head) {
         ArrowHead.Filled,
         ArrowHead.FilledReversed ->
-            drawPath(scratch.closed.tracing(tip.barbs).apply { close() }, scratch.fill(stroke.color))
+            drawPath(
+                scratch.closed.tracing(tip.barbs).apply { close() },
+                scratch.fill(stroke.color),
+            )
         ArrowHead.Open,
         ArrowHead.OpenReversed -> drawPath(scratch.closed.tracing(tip.barbs), stroke)
         ArrowHead.None -> Unit

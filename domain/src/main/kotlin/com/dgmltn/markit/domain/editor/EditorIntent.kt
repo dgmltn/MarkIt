@@ -131,13 +131,7 @@ sealed interface EditorIntent {
 
     data class SaveFinished(val ok: Boolean) : ShareIntent
 
-    /** Takes "Saved" off the Save to Photos button. */
-    data object SaveFeedbackEnded : ShareIntent
-
     data object CopyImage : ShareIntent
 
     data class CopyFinished(val ok: Boolean) : ShareIntent
-
-    /** Takes "Copied" off the Copy button. */
-    data object CopyFeedbackEnded : ShareIntent
 }

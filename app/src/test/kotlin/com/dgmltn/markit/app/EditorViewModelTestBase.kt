@@ -16,6 +16,7 @@ import com.dgmltn.markit.domain.ports.Clipboard
 import com.dgmltn.markit.domain.ports.DEFAULT_SWATCHES
 import com.dgmltn.markit.domain.ports.DecodedImage
 import com.dgmltn.markit.domain.ports.DocumentStore
+import com.dgmltn.markit.domain.ports.ExportStamp
 import com.dgmltn.markit.domain.ports.ExportedImage
 import com.dgmltn.markit.domain.ports.ImageExporter
 import com.dgmltn.markit.domain.ports.ImageFormat
@@ -34,6 +35,8 @@ import java.io.IOException
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.assertIs
+import kotlin.time.Clock
+import kotlin.time.Instant
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -53,6 +56,7 @@ internal abstract class EditorViewModelTestBase {
     protected val fullSize = Size(4000f, 3000f)
     protected val decoded = DecodedImage(ref, fullSize, ImageFormat.Jpeg, object : PixelHandle {})
     protected val blank = EditorDocument(ref, ImageTransform.full(fullSize), emptyList())
+    protected val now = Instant.parse("2026-12-21T12:00:00Z")
     protected val stroke =
         StrokeMark(
             id = MarkId("stroke"),
@@ -133,6 +137,10 @@ internal abstract class EditorViewModelTestBase {
             recents = recents,
             access = access,
             swatchColors = swatches,
+            clock =
+                object : Clock {
+                    override fun now() = now
+                },
         )
 }
 
@@ -145,8 +153,9 @@ internal class FakeDocumentStore(
     stored: EditorDocument? = null,
     private val before: suspend () -> Unit = {},
     exported: Boolean = false,
+    stamp: ExportStamp? = null,
 ) : DocumentStore {
-    private var edit: StoredEdit? = stored?.let { StoredEdit(it, exported) }
+    private var edit: StoredEdit? = stored?.let { StoredEdit(it, exported, stamp) }
 
     /** What is stored, without waiting on [before]. */
     fun stored(): StoredEdit? = edit
@@ -167,9 +176,24 @@ internal class FakeDocumentStore(
     }
 }
 
-/** Records each photo whose access was released. */
-internal class FakePhotoAccess : PhotoAccess {
+/** Records each photo kept and released; [copy] stands for the time a copy takes. */
+internal class FakePhotoAccess(
+    private val copy: suspend (ImageRef) -> Unit = {},
+) : PhotoAccess {
+    val kept = mutableListOf<ImageRef>()
+    val keptBesides = mutableListOf<ImageRef?>()
     val released = mutableListOf<ImageRef>()
+    val keptOnly = mutableListOf<ImageRef?>()
+
+    override suspend fun keep(ref: ImageRef, besides: ImageRef?) {
+        kept += ref
+        keptBesides += besides
+        copy(ref)
+    }
+
+    override fun keepOnly(ref: ImageRef?) {
+        keptOnly += ref
+    }
 
     override fun release(ref: ImageRef) {
         released += ref

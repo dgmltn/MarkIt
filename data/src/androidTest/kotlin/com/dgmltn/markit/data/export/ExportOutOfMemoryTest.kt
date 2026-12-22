@@ -47,6 +47,7 @@ class ExportOutOfMemoryTest {
             fixtures.context,
             MarkRenderer(StickerBitmapFactory()),
             fixtures.shareCache,
+            fixtures.copies,
         ) { output ->
             outputs += output
             if (outputs.size == 1) OutOfMemoryCanvas(output) else Canvas(output)
@@ -213,6 +214,7 @@ class ExportOutOfMemoryTest {
                 fixtures.context,
                 MarkRenderer(StickerBitmapFactory()),
                 fixtures.shareCache,
+                fixtures.copies,
                 ::OutOfMemoryCanvas,
             )
 
@@ -228,6 +230,7 @@ class ExportOutOfMemoryTest {
                 fixtures.context,
                 MarkRenderer(StickerBitmapFactory()),
                 fixtures.shareCache,
+                fixtures.copies,
                 ::RecyclingCanvas,
             )
 

@@ -5,10 +5,13 @@ import com.dgmltn.markit.domain.geometry.Size
 import com.dgmltn.markit.domain.model.EditorDocument
 import com.dgmltn.markit.domain.model.ImageRef
 import com.dgmltn.markit.domain.ports.DocumentStore
+import com.dgmltn.markit.domain.ports.ExportKind
+import com.dgmltn.markit.domain.ports.ExportStamp
 import com.dgmltn.markit.domain.ports.StoredEdit
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
+import kotlin.time.Instant
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
@@ -20,6 +23,8 @@ import kotlinx.coroutines.test.runTest
 class DocumentWriterTest {
     private val first = document("content://first")
     private val second = document("content://second")
+
+    private val stamp = ExportStamp(ExportKind.Shared, Instant.parse("2026-12-21T12:00:00Z"))
 
     @Test
     fun aSlowFirstSaveStillLandsBeforeTheNextOne() = runTest {
@@ -92,9 +97,9 @@ class DocumentWriterTest {
     fun anExportedSaveLoadsBackExported() = runTest {
         val writer = writer(RecordingStore())
 
-        writer.save(first, exported = true)
+        writer.save(first, exported = true, stamp = stamp)
 
-        assertEquals(StoredEdit(first, exported = true), writer.load())
+        assertEquals(StoredEdit(first, exported = true, stamp = stamp), writer.load())
     }
 
     private fun TestScope.writer(store: DocumentStore) = DocumentWriter(store, backgroundScope)
@@ -110,16 +115,18 @@ private class RecordingStore(
     private val onLoad: suspend () -> Unit = {},
 ) : DocumentStore {
     var exported = false
+    var stamp: ExportStamp? = null
 
     override suspend fun save(edit: StoredEdit) {
         onSave(edit.document)
         stored = edit.document
         exported = edit.exported
+        stamp = edit.stamp
     }
 
     override suspend fun load(): StoredEdit? {
         onLoad()
-        return stored?.let { StoredEdit(it, exported) }
+        return stored?.let { StoredEdit(it, exported, stamp) }
     }
 
     override suspend fun clear() {

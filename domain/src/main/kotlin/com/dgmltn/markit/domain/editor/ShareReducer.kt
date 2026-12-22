@@ -17,10 +17,8 @@ internal fun EditorState.shareIntent(intent: EditorIntent.ShareIntent): EditorSt
         EditorIntent.ShareTargetChosen -> if (share.isExported) markedClean() else this
         EditorIntent.SaveToPhotos -> withShare { copy(save = save.startedIf(isExported)) }
         is EditorIntent.SaveFinished -> actionFinished(share.save, intent.ok) { copy(save = it) }
-        EditorIntent.SaveFeedbackEnded -> withShare { copy(save = save.withoutDone()) }
         EditorIntent.CopyImage -> withShare { copy(copy = copy.startedIf(isExported)) }
         is EditorIntent.CopyFinished -> actionFinished(share.copy, intent.ok) { copy(copy = it) }
-        EditorIntent.CopyFeedbackEnded -> withShare { copy(copy = copy.withoutDone()) }
     }
 
 /** A changed committed document makes any export, save or copy stale. */

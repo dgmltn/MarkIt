@@ -98,12 +98,59 @@ class ShareCacheTest {
     }
 
     @Test
-    fun atMostTwoFinishedExportsAreEverKept() {
-        repeat(6) { n ->
+    fun atMostThreeFinishedExportsAreEverKept() {
+        repeat(12) { n ->
             val made = export(if (n % 2 == 0) "jpg" else "png")
             if (n % 3 == 0) cache.putOnClipboard(made)
-            assertTrue(files().size <= 2, "after export $n")
+            if (n % 4 == 1) cache.putOnShare(made)
+            assertTrue(files().size <= 3, "after export $n")
         }
+    }
+
+    @Test
+    fun anAdoptedExportKeepsTheOneLastShared() {
+        val shared = export("jpg")
+        cache.putOnShare(shared)
+
+        export("jpg")
+        val made = export("png")
+
+        assertEquals(setOf(shared, made), files())
+    }
+
+    @Test
+    fun theFileSharedBeforeTheLastIsDeleted() {
+        cache.putOnShare(export("jpg"))
+        val lastShared = export("jpg")
+        cache.putOnShare(lastShared)
+
+        val made = export("png")
+
+        assertEquals(setOf(lastShared, made), files())
+    }
+
+    @Test
+    fun theSharedAndCopiedFilesAreKeptTogether() {
+        val copied = export("jpg")
+        cache.putOnClipboard(copied)
+        val shared = export("jpg")
+        cache.putOnShare(shared)
+
+        val made = export("png")
+
+        assertEquals(setOf(copied, shared, made), files())
+    }
+
+    @Test
+    fun theNextRunKeepsTheFileLastShared() {
+        val shared = export("jpg")
+        cache.putOnShare(shared)
+        val notShared = export("png")
+
+        newCache().clearLeftovers()
+
+        assertTrue(shared.exists())
+        assertFalse(notShared.exists())
     }
 
     @Test

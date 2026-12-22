@@ -6,6 +6,7 @@ import co.touchlab.kermit.Logger
 import com.dgmltn.markit.domain.editor.ActionStatus
 import com.dgmltn.markit.domain.editor.EditorIntent
 import com.dgmltn.markit.domain.editor.EditorState
+import com.dgmltn.markit.domain.editor.Sheet
 import com.dgmltn.markit.domain.editor.initialEditorState
 import com.dgmltn.markit.domain.editor.reduce
 import com.dgmltn.markit.domain.model.EditorDocument
@@ -14,6 +15,8 @@ import com.dgmltn.markit.domain.model.MarkId
 import com.dgmltn.markit.domain.model.StickerContent
 import com.dgmltn.markit.domain.ports.Clipboard
 import com.dgmltn.markit.domain.ports.DecodedImage
+import com.dgmltn.markit.domain.ports.ExportKind
+import com.dgmltn.markit.domain.ports.ExportStamp
 import com.dgmltn.markit.domain.ports.ImageExporter
 import com.dgmltn.markit.domain.ports.ImageSaver
 import com.dgmltn.markit.domain.ports.ImageSharer
@@ -21,10 +24,12 @@ import com.dgmltn.markit.domain.ports.ImageSource
 import com.dgmltn.markit.domain.ports.ImageUnreadableException
 import com.dgmltn.markit.domain.ports.PhotoAccess
 import com.dgmltn.markit.domain.ports.RecentEmoji
+import com.dgmltn.markit.domain.ports.StoredEdit
 import com.dgmltn.markit.domain.ports.SwatchColors
 import com.dgmltn.markit.domain.ports.TextMeasurer
 import java.io.IOException
 import java.util.UUID
+import kotlin.time.Clock
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
@@ -53,6 +58,9 @@ sealed interface ScreenState {
         val incoming: ImageRef? = null,
     ) : ScreenState
 
+    /** Offers the stored [edit], exported as [stamp] says where that is known, or another photo. */
+    data class LastEdit(val edit: Editing, val stamp: ExportStamp?) : ScreenState
+
     /**
      * [ref] cannot be opened. [keepsEdit] when the stored edit of [ref] is kept for a later launch,
      * so an [incoming] photo waits to be asked about before it replaces that edit, and "Pick again"
@@ -70,7 +78,7 @@ sealed interface ScreenState {
  * Holds the editor, keeps its committed document stored through [documents], runs the share sheet's
  * actions, and records each emoji placed from the sticker picker in [recents].
  */
-@Suppress("LongParameterList")
+@Suppress("LongParameterList", "TooManyFunctions")
 class EditorViewModel(
     private val source: ImageSource,
     exporter: ImageExporter,
@@ -82,9 +90,15 @@ class EditorViewModel(
     private val recents: RecentEmoji,
     private val access: PhotoAccess,
     swatchColors: SwatchColors,
+    private val clock: Clock,
 ) : ViewModel() {
     private val _state = MutableStateFlow<ScreenState>(ScreenState.Starting)
     val state: StateFlow<ScreenState> = _state.asStateFlow()
+
+    private val _finished = MutableStateFlow<ExportKind?>(null)
+
+    /** How the edit was exported once that ends the visit to MarkIt; null until then. */
+    val finished: StateFlow<ExportKind?> = _finished.asStateFlow()
 
     /** The sticker picker's recent emoji, most recent first. */
     val recentEmoji: StateFlow<ImmutableList<String>> =
@@ -113,8 +127,11 @@ class EditorViewModel(
     /** The photo [loadJob] is opening, until it is open or has failed to. */
     private var loading: ImageRef? = null
 
-    /** The committed document last stored as exported, so undoing back to it is exported again. */
-    private var exported: EditorDocument? = null
+    /** The edit last stored as exported, so undoing back to it is exported again. */
+    private var exported: StoredEdit? = null
+
+    /** The system share sheet was opened over MarkIt, and nothing has been picked in it yet. */
+    private var behindShareSheet = false
 
     /** A photo handed over that has not been opened or dismissed yet, for [start] to take back. */
     val waitingIncoming: ImageRef?
@@ -123,12 +140,12 @@ class EditorViewModel(
     /**
      * Restores the stored edit, then takes [incoming], the photo the app was handed, as [receive]
      * does, so it asks before replacing unsaved edits. [freshLaunch] is false when the activity is
-     * being recreated after process death. A fresh launch skips an edit that was exported and not
-     * changed since, and picks a new photo instead. A stored photo that is gone or no longer
-     * allowed is forgotten, and a fresh launch then picks a new one; any other read failure keeps
-     * the edit for the next launch. [waiting] is the [waitingIncoming] photo from before process
-     * death, which is asked about again. The photo held during the restore opens at once unless
-     * there is an edit to ask about.
+     * being recreated after process death. A fresh launch offers an edit that was exported and not
+     * changed since as the [ScreenState.LastEdit], unless there is a photo to open instead. A
+     * stored photo that is gone or no longer allowed is forgotten, and a fresh launch then picks a
+     * new one; any other read failure keeps the edit for the next launch. [waiting] is the
+     * [waitingIncoming] photo from before process death, which is asked about again. The photo held
+     * during the restore opens at once unless there is an edit to ask about.
      */
     fun start(incoming: ImageRef?, freshLaunch: Boolean, waiting: ImageRef? = null) {
         if (_state.value != ScreenState.Starting) return
@@ -137,7 +154,7 @@ class EditorViewModel(
         _state.value = ScreenState.Loading
         restoring = true
         loadJob = viewModelScope.launch {
-            val restored = restorer.restore(freshLaunch)
+            val restored = restorer.restore(freshLaunch, offering = heldDuringRestore == null)
             restoring = false
             val held = heldDuringRestore
             heldDuringRestore = null
@@ -151,13 +168,19 @@ class EditorViewModel(
         }
     }
 
+    /** Opens the edit that the start screen offers. */
+    fun keepEditing() {
+        (_state.value as? ScreenState.LastEdit)?.let { _state.value = it.edit }
+    }
+
     /**
      * Replaces whatever is open with [ref], dropping any load still in progress, once nothing
      * unsaved stands in the way. Unsaved edits, or a kept edit whose photo cannot be read now, are
      * replaced only after [discardForPick] or [acceptIncoming]; until then [ref] waits to be asked
      * about, as in [receive]. So the stored edit [ref] replaces was given up or had nothing
-     * unsaved, and it is forgotten even when [ref] cannot be opened. A photo still loading for an
-     * earlier call, or waiting to be asked about, is let go.
+     * unsaved, and it is forgotten even when [ref] cannot be opened, unless it was exported and so
+     * can still be offered as the last edit. A photo still loading for an earlier call, or waiting
+     * to be asked about, is let go.
      */
     fun open(ref: ImageRef) {
         val current = _state.value
@@ -169,8 +192,9 @@ class EditorViewModel(
         }
         current.incomingReplacedBy(ref)?.let(access::release)
         discarded = null
-        loading?.takeIf { it != ref && loadJob?.isActive == true }?.let(access::release)
+        val abandoned = loading?.takeIf { it != ref && loadJob?.isActive == true }
         loadJob?.cancel()
+        abandoned?.let(access::release)
         restoring = false
         heldDuringRestore = null
         shareActions.documentChanged()
@@ -178,9 +202,11 @@ class EditorViewModel(
         loading = ref
         exported = null
         loadJob = viewModelScope.launch {
-            val replaced = documents.load()?.document?.source?.takeIf { it != ref }
+            val stored = documents.load()
+            val replaced = stored?.document?.source?.takeIf { it != ref }
             _state.value =
                 try {
+                    access.keep(ref, besides = replaced)
                     val image = source.load(ref)
                     val document = blankDocument(ref, image)
                     documents.save(document)
@@ -191,9 +217,11 @@ class EditorViewModel(
                     )
                 } catch (e: ImageUnreadableException) {
                     log.w(e) { "Could not open the photo" }
-                    documents.clear()
-                    replaced?.let(access::release)
-                    access.release(ref)
+                    if (stored?.exported != true) {
+                        documents.clear()
+                        replaced?.let(access::release)
+                    }
+                    if (stored?.exported != true || replaced != null) access.release(ref)
                     ScreenState.Unreadable(ref)
                 }
             loading = null
@@ -271,40 +299,73 @@ class EditorViewModel(
         if (incoming != null && incoming != current.photo) access.release(incoming)
     }
 
-    /** Forgets the stored edit, its photo and any photo waiting, for when the editor closes. */
+    /**
+     * Forgets the stored edit and its photo, unless it is unchanged since its export, and any photo
+     * waiting, for when the editor closes.
+     */
     fun close() {
-        documents.clear()
         val current = _state.value
-        listOfNotNull(current.photo, current.incoming).distinct().forEach(access::release)
+        val committed = (current as? ScreenState.Editing)?.editor?.history?.present
+        val kept = current.photo.takeIf { committed != null && committed == exported?.document }
+        if (kept == null) documents.clear()
+        listOfNotNull(current.photo, current.incoming)
+            .distinct()
+            .filter { it != kept }
+            .forEach(access::release)
+    }
+
+    /** MarkIt is in front again, so the system share sheet is no longer open over it. */
+    fun onResumed() {
+        behindShareSheet = false
     }
 
     /**
      * [EditorIntent.ShareNow] is taken in only once the system share sheet has opened, and
      * [EditorIntent.ShareTargetChosen] only for the unchanged document that sheet was opened for. A
      * finished save or copy, or a target picked in the share sheet, stores the unchanged edit as
-     * exported.
+     * exported, and [finished] says so once that may end the visit.
      */
     fun onIntent(intent: EditorIntent) {
         val editing = _state.value as? ScreenState.Editing ?: return
         if (!shareActions.takesIn(intent, editing.editor)) return
+        when (intent) {
+            EditorIntent.ShareNow -> behindShareSheet = true
+            EditorIntent.ShareTargetChosen -> behindShareSheet = false
+            else -> Unit
+        }
         val next = reduce(editing.editor, intent, measurer) { newId() }
         _state.value = editing.copy(editor = next)
         val committed = next.history.present
         if (committed != editing.editor.history.present) {
             discarded = null
-            documents.save(committed, exported = committed == exported)
+            val undoneTo = exported?.takeIf { it.document == committed }
+            documents.save(committed, exported = undoneTo != null, stamp = undoneTo?.stamp)
             shareActions.documentChanged()
-        } else if (
-            next.savedOrCopiedSince(editing.editor) || intent == EditorIntent.ShareTargetChosen
-        ) {
-            exported = committed
-            documents.save(committed, exported = true)
+        } else {
+            exportFinished(intent, editing.editor, next)?.let {
+                storeExported(committed, it)
+                if (next.endsVisit()) _finished.value = it
+            }
         }
         shareActions.onReduced(intent, next)
         if (intent is EditorIntent.PlaceSticker) {
             viewModelScope.launch { recents.recordPlaced(intent.content) }
         }
         if (intent is EditorIntent.SelectTool) swatches.toolSelected(intent.tool)
+    }
+
+    /**
+     * Whether an export that just finished may close MarkIt: its share sheet is still open, no save
+     * is running that closing would cut short, and the system share sheet is not waiting for a
+     * pick.
+     */
+    private fun EditorState.endsVisit(): Boolean =
+        sheet == Sheet.Share && share.save != ActionStatus.Working && !behindShareSheet
+
+    private fun storeExported(document: EditorDocument, kind: ExportKind) {
+        val stamp = ExportStamp(kind, clock.now())
+        exported = StoredEdit(document, exported = true, stamp = stamp)
+        documents.save(document, exported = true, stamp = stamp)
     }
 }
 
@@ -324,6 +385,7 @@ private val ScreenState.photo: ImageRef?
     get() =
         when (this) {
             is ScreenState.Editing -> editor.document.source
+            is ScreenState.LastEdit -> edit.photo
             is ScreenState.Unreadable -> ref
             else -> null
         }
@@ -384,11 +446,20 @@ private val ScreenState.holdsEdit: Boolean
     get() = this is ScreenState.Editing || (this is ScreenState.Unreadable && keepsEdit)
 
 /**
- * Whether reducing [before] to this finished a save or copy, which is when the reducer marks the
- * document clean.
+ * The export that taking in [intent], from [before] to [after], finished: the moments the reducer
+ * marks the document clean.
  */
-private fun EditorState.savedOrCopiedSince(before: EditorState): Boolean =
-    share.save.finishedSince(before.share.save) || share.copy.finishedSince(before.share.copy)
+private fun exportFinished(
+    intent: EditorIntent,
+    before: EditorState,
+    after: EditorState,
+): ExportKind? =
+    when {
+        intent == EditorIntent.ShareTargetChosen -> ExportKind.Shared
+        after.share.save.finishedSince(before.share.save) -> ExportKind.Saved
+        after.share.copy.finishedSince(before.share.copy) -> ExportKind.Copied
+        else -> null
+    }
 
 private fun ActionStatus.finishedSince(before: ActionStatus): Boolean =
     this == ActionStatus.Done && before != ActionStatus.Done

@@ -11,7 +11,8 @@ import java.io.FileNotFoundException
 
 /**
  * Photos that fail the way providers do: [NULL_STREAM] is listed but opens to no stream, as from a
- * provider that just crashed, and [GONE] has no row and no file, as after the photo was deleted.
+ * provider that just crashed, [GONE] has no row and no file, as after the photo was deleted, and
+ * [SLOW] arrives through [slowPhoto], as fast as a test feeds it.
  */
 class TestPhotoProvider : ContentProvider() {
     override fun onCreate(): Boolean = true
@@ -28,7 +29,11 @@ class TestPhotoProvider : ContentProvider() {
         }
 
     override fun openFile(uri: Uri, mode: String): ParcelFileDescriptor? =
-        if (uri.lastPathSegment == GONE) throw FileNotFoundException("No such photo") else null
+        when (uri.lastPathSegment) {
+            GONE -> throw FileNotFoundException("No such photo")
+            SLOW -> slowPhoto
+            else -> null
+        }
 
     override fun getType(uri: Uri): String = "image/jpeg"
 
@@ -46,6 +51,9 @@ class TestPhotoProvider : ContentProvider() {
     companion object {
         const val NULL_STREAM = "null-stream"
         const val GONE = "gone"
+        const val SLOW = "slow"
+
+        @Volatile var slowPhoto: ParcelFileDescriptor? = null
 
         fun uri(name: String): Uri = Uri.parse("content://com.dgmltn.markit.data.test.photos/$name")
     }

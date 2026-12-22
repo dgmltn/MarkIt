@@ -108,7 +108,7 @@ internal class ShareReducerTest : EditorTestBase() {
     }
 
     @Test
-    fun aSuccessfulSaveShowsSavedAndMarksTheDocumentClean() {
+    fun aSuccessfulSaveIsDoneAndMarksTheDocumentClean() {
         val edited = initial().drag(emptyPoint, Point(700f, 700f), Point(600f, 700f))
         assertTrue(edited.isDirty)
         val saving =
@@ -124,7 +124,6 @@ internal class ShareReducerTest : EditorTestBase() {
 
         assertEquals(ActionStatus.Done, saved.share.save)
         assertFalse(saved.isDirty)
-        assertEquals(ActionStatus.Idle, reduce(saved, EditorIntent.SaveFeedbackEnded).share.save)
     }
 
     @Test
@@ -144,7 +143,7 @@ internal class ShareReducerTest : EditorTestBase() {
     }
 
     @Test
-    fun aSuccessfulCopyShowsCopiedAndMarksTheDocumentClean() {
+    fun aSuccessfulCopyIsDoneAndMarksTheDocumentClean() {
         val edited = initial().drag(emptyPoint, Point(700f, 700f), Point(600f, 700f))
 
         val copied =
@@ -157,7 +156,6 @@ internal class ShareReducerTest : EditorTestBase() {
 
         assertEquals(ActionStatus.Done, copied.share.copy)
         assertFalse(copied.isDirty)
-        assertEquals(ActionStatus.Idle, reduce(copied, EditorIntent.CopyFeedbackEnded).share.copy)
     }
 
     @Test

@@ -7,6 +7,7 @@ import android.graphics.Color
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
@@ -30,12 +31,17 @@ import androidx.lifecycle.withResumed
 import co.touchlab.kermit.Logger
 import com.dgmltn.markit.app.editor.DiscardPrompt
 import com.dgmltn.markit.app.editor.EditorScreen
+import com.dgmltn.markit.app.start.PickPhotoScreen
+import com.dgmltn.markit.app.start.StartScreen
+import com.dgmltn.markit.app.start.embeddedPickerAvailable
 import com.dgmltn.markit.app.theme.MarkItTheme
 import com.dgmltn.markit.app.theme.Tokens
 import com.dgmltn.markit.domain.editor.EditorIntent
 import com.dgmltn.markit.domain.model.ArgbColor
 import com.dgmltn.markit.domain.model.ImageRef
+import com.dgmltn.markit.domain.ports.ExportKind
 import kotlinx.collections.immutable.ImmutableList
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import org.koin.androidx.viewmodel.ext.android.viewModel
@@ -81,16 +87,21 @@ class MainActivity : ComponentActivity() {
         incoming?.let(::keepAccess)
         viewModel.start(
             incoming = incoming?.let { ImageRef(it.toString()) },
-            freshLaunch = savedInstanceState == null,
+            freshLaunch = savedInstanceState?.getBoolean(AT_START) ?: true,
             waiting = savedInstanceState?.getString(WAITING_INCOMING)?.let(::ImageRef),
         )
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 viewModel.state.collect {
-                    if (it == ScreenState.Picking && !pickerOpen && !pickCancelled) pickPhoto()
+                    val waitsForPicker = it == ScreenState.Picking && !embeddedPickerAvailable()
+                    if (waitsForPicker && !pickerOpen && !pickCancelled) pickPhoto()
                 }
             }
         }
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.RESUMED) { viewModel.onResumed() }
+        }
+        lifecycleScope.launch { leaveAfter(viewModel.finished.filterNotNull().first()) }
         val discardAndPick = {
             viewModel.discardForPick()
             pickPhoto()
@@ -112,6 +123,9 @@ class MainActivity : ComponentActivity() {
                     onDiscardForPick = discardAndPick,
                     onAcceptIncoming = viewModel::acceptIncoming,
                     onDismissIncoming = viewModel::dismissIncoming,
+                    onKeepEditing = viewModel::keepEditing,
+                    onPickPhoto = ::openPhoto,
+                    onOpenPicker = ::pickPhoto,
                 )
             }
         }
@@ -137,6 +151,11 @@ class MainActivity : ComponentActivity() {
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         outState.putBoolean(PICKER_OPEN, pickerOpen)
+        val state = viewModel.state.value
+        outState.putBoolean(
+            AT_START,
+            state is ScreenState.LastEdit || (state == ScreenState.Picking && !pickerOpen),
+        )
         viewModel.waitingIncoming?.let { outState.putString(WAITING_INCOMING, it.uri) }
     }
 
@@ -206,15 +225,38 @@ class MainActivity : ComponentActivity() {
 
     private companion object {
         const val PICKER_OPEN = "pickerOpen"
+
+        /** The start screen was showing, so coming back to it is a fresh launch again. */
+        const val AT_START = "atStart"
         const val WAITING_INCOMING = "waitingIncoming"
     }
 }
 
-/** The photo handed over by "Edit with" or "Share to", if this launch carries one. */
+/**
+ * Ends the visit once the edit is exported, leaving it stored. The message outlives the activity;
+ * from Android 13 the system shows its own for a copy.
+ */
+private fun MainActivity.leaveAfter(export: ExportKind) {
+    val message =
+        when (export) {
+            ExportKind.Shared -> null
+            ExportKind.Saved -> R.string.saved_to_photos
+            ExportKind.Copied ->
+                R.string.copied.takeIf { Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU }
+        }
+    message?.let { Toast.makeText(applicationContext, it, Toast.LENGTH_SHORT).show() }
+    finish()
+}
+
+/**
+ * The photo handed over by "Edit with" or "Share to", if this launch carries one. A start from
+ * Recents repeats the intent of the first one, whose photo was taken in then.
+ */
 internal fun Intent.sharedImage(): Uri? =
-    when (action) {
-        Intent.ACTION_EDIT -> data
-        Intent.ACTION_SEND ->
+    when {
+        flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0 -> null
+        action == Intent.ACTION_EDIT -> data
+        action == Intent.ACTION_SEND ->
             IntentCompat.getParcelableExtra(this, Intent.EXTRA_STREAM, Uri::class.java)
                 ?: clipData?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.uri
         else -> null
@@ -233,11 +275,22 @@ private fun MarkItContent(
     onDiscardForPick: () -> Unit,
     onAcceptIncoming: () -> Unit,
     onDismissIncoming: () -> Unit,
+    onKeepEditing: () -> Unit,
+    onPickPhoto: (Uri) -> Unit,
+    onOpenPicker: () -> Unit,
 ) {
     when (state) {
         ScreenState.Starting,
-        ScreenState.Picking,
         ScreenState.Loading -> Box(Modifier.fillMaxSize().background(Tokens.Background))
+        ScreenState.Picking ->
+            PickPhotoScreen(onPickPhoto = onPickPhoto, onOpenPicker = onOpenPicker)
+        is ScreenState.LastEdit ->
+            StartScreen(
+                state = state,
+                onKeepEditing = onKeepEditing,
+                onPickPhoto = onPickPhoto,
+                onOpenPicker = onOpenPicker,
+            )
         is ScreenState.Editing ->
             EditorScreen(
                 state = state,

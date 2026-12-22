@@ -26,13 +26,19 @@ re-encoded from pixels, so it carries no location, camera or other metadata from
   delete it. Every action can be undone and redone.
 - **Share, Save to Photos, or Copy** a finished image at the photo's full resolution.
 - **Opens from other apps:** MarkIt appears under "Edit with" and "Share to" for images.
-- **Picks up where you left off.** An unfinished edit is restored if Android closes the app.
+- **Closes when you are done.** Sharing, saving or copying leaves MarkIt, so Back does not lead
+  through it again.
+- **Picks up where you left off.** An unfinished edit is restored if Android closes the app, and
+  the last one you exported is offered, marks still editable, the next time you open it.
 
 ## Privacy
 
 - The app requests no internet permission and no location permission. A build check fails if
   the merged manifest ever gains an unexpected permission.
 - The original photo is never modified.
+- MarkIt keeps a private copy of the photo you are editing or edited last, so the edit still opens
+  if the original is gone. The copy includes the original's location and camera details, never
+  leaves the app, is never backed up, and is deleted when another photo replaces it.
 - An export is always decoded and re-encoded into a new file, so EXIF, GPS, XMP and embedded
   thumbnails from the source do not reach it.
 - Nothing is written to shared storage unless you tap Save to Photos, which writes to

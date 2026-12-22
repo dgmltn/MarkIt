@@ -28,15 +28,15 @@ val DecodedImage.previewBitmap: Bitmap
     get() = (preview as BitmapPixels).bitmap
 
 /**
- * Decodes photos upright. The preview's longer edge is at most 2560 px; [DecodedImage.fullSize] is
- * the upright full-resolution size.
+ * Decodes photos upright, from the app's own copy where [copies] has one. The preview's longer edge
+ * is at most 2560 px; [DecodedImage.fullSize] is the upright full-resolution size.
  */
-class AndroidImageSource(context: Context) : ImageSource {
+class AndroidImageSource(context: Context, private val copies: PhotoCopies) : ImageSource {
     private val resolver = context.applicationContext.contentResolver
 
     override suspend fun load(ref: ImageRef): DecodedImage =
         withContext(Dispatchers.IO) {
-            val uri = Uri.parse(ref.uri)
+            val uri = copies.uriFor(ref)
             val decoded = decodeUpright(resolver, uri, PREVIEW_MAX_EDGE)
             DecodedImage(ref, decoded.fullSize, decoded.format, BitmapPixels(decoded.bitmap))
         }

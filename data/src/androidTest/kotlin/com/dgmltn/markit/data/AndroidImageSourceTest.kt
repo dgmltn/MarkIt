@@ -12,6 +12,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.dgmltn.markit.data.image.AndroidImageSource
 import com.dgmltn.markit.data.image.BitmapPixels
 import com.dgmltn.markit.data.image.DecodedBitmap
+import com.dgmltn.markit.data.image.PhotoCopies
 import com.dgmltn.markit.data.image.decodeWithBitmapFactory
 import com.dgmltn.markit.data.image.decodeWithImageDecoder
 import com.dgmltn.markit.domain.geometry.Size
@@ -35,7 +36,7 @@ import org.junit.runner.RunWith
 class AndroidImageSourceTest {
     private val context: Context = ApplicationProvider.getApplicationContext()
     private val dir = File(context.cacheDir, "image-source-test").apply { mkdirs() }
-    private val source = AndroidImageSource(context)
+    private val source = AndroidImageSource(context, PhotoCopies(context))
     private val resolver = context.contentResolver
 
     private val decoders: List<Pair<String, (Uri) -> DecodedBitmap>> =

@@ -3,6 +3,7 @@ package com.dgmltn.markit.app
 import co.touchlab.kermit.Logger
 import com.dgmltn.markit.domain.model.EditorDocument
 import com.dgmltn.markit.domain.ports.DocumentStore
+import com.dgmltn.markit.domain.ports.ExportStamp
 import com.dgmltn.markit.domain.ports.StoredEdit
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.CompletableDeferred
@@ -38,9 +39,9 @@ class DocumentWriter(private val store: DocumentStore, scope: CoroutineScope) {
         }
     }
 
-    /** [exported] when [doc] was just shared, saved or copied; see [StoredEdit.exported]. */
-    fun save(doc: EditorDocument, exported: Boolean = false) {
-        requests.trySend(Write(StoredEdit(doc, exported)))
+    /** [exported] and [stamp] when [doc] was shared, saved or copied; see [StoredEdit]. */
+    fun save(doc: EditorDocument, exported: Boolean = false, stamp: ExportStamp? = null) {
+        requests.trySend(Write(StoredEdit(doc, exported, stamp)))
     }
 
     fun clear() {

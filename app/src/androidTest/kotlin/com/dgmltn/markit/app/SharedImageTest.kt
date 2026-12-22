@@ -37,6 +37,16 @@ class SharedImageTest {
     }
 
     @Test
+    fun aStartFromRecentsCarriesNoPhotoAgain() {
+        val replayed =
+            Intent(Intent.ACTION_EDIT)
+                .setDataAndType(photo, "image/jpeg")
+                .addFlags(Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY)
+
+        assertNull(replayed.sharedImage())
+    }
+
+    @Test
     fun shareToWithOnlyClipDataUsesTheClip() {
         val send =
             Intent(Intent.ACTION_SEND).setType("image/jpeg").apply {

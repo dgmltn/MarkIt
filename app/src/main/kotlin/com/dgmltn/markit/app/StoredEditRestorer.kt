@@ -14,8 +14,8 @@ import com.dgmltn.markit.domain.ports.StoredEdit
 
 private val log = Logger.withTag("StoredEditRestorer")
 
-/** The screen a launch restores, and the document in it that was exported, if any. */
-internal class Restored(val state: ScreenState, val exported: EditorDocument? = null)
+/** The screen a launch restores, and the edit in it when that was exported. */
+internal class Restored(val state: ScreenState, val exported: StoredEdit? = null)
 
 /** Brings back the edit stored in [documents] when the editor launches. */
 internal class StoredEditRestorer(
@@ -25,19 +25,18 @@ internal class StoredEditRestorer(
     private val swatches: suspend () -> List<ArgbColor>,
 ) {
     /**
-     * An exported edit is restored clean, so Close leaves it without asking. A fresh launch skips
-     * an edit that was exported and not changed since, and picks a new photo instead. A stored
-     * photo that is gone or no longer allowed is forgotten, and a fresh launch then picks a new
-     * one; any other read failure keeps the edit for the next launch.
+     * An exported edit is restored clean, so Close leaves it without asking. A fresh launch only
+     * offers it, as the last edit, and with [offering] false or its photo unreadable for now picks
+     * a new photo and leaves it stored. A stored photo that is gone or no longer allowed is
+     * forgotten, and a fresh launch then picks a new one; any other read failure keeps the edit for
+     * the next launch.
      */
-    suspend fun restore(freshLaunch: Boolean): Restored {
+    suspend fun restore(freshLaunch: Boolean, offering: Boolean = true): Restored {
         val stored = documents.load()
+        access.keepOnly(stored?.document?.source)
         return when {
             stored == null -> Restored(ScreenState.Picking)
-            freshLaunch && stored.exported -> {
-                forget(stored.document.source)
-                Restored(ScreenState.Picking)
-            }
+            freshLaunch && stored.exported && !offering -> Restored(ScreenState.Picking)
             else -> reopen(stored, freshLaunch)
         }
     }
@@ -47,21 +46,24 @@ internal class StoredEditRestorer(
         return try {
             val image = source.load(ref)
             val clean = if (stored.exported) stored.document else blankDocument(ref, image)
-            Restored(
+            val editing =
                 ScreenState.Editing(
                     initialEditorState(stored.document, image.fullSize, clean, swatches()),
                     image,
-                ),
-                exported = stored.document.takeIf { stored.exported },
+                )
+            Restored(
+                if (freshLaunch && stored.exported) ScreenState.LastEdit(editing, stored.stamp)
+                else editing,
+                exported = stored.takeIf { it.exported },
             )
         } catch (e: ImageUnreadableException) {
             log.w(e) { "The stored edit's photo can no longer be opened" }
             if (e.permanent) forget(ref)
             Restored(
                 when {
-                    !e.permanent -> ScreenState.Unreadable(ref, keepsEdit = true)
-                    freshLaunch -> ScreenState.Picking
-                    else -> ScreenState.Unreadable(ref)
+                    freshLaunch && (e.permanent || stored.exported) -> ScreenState.Picking
+                    e.permanent -> ScreenState.Unreadable(ref)
+                    else -> ScreenState.Unreadable(ref, keepsEdit = true)
                 },
             )
         }

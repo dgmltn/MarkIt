@@ -6,12 +6,12 @@ import android.graphics.Canvas
 import android.graphics.ColorSpace
 import android.graphics.Matrix
 import android.graphics.Paint
-import android.net.Uri
 import co.touchlab.kermit.Logger
 import com.dgmltn.markit.data.image.DecodedBitmap
 import com.dgmltn.markit.data.image.FULL_RESOLUTION
 import com.dgmltn.markit.data.image.JPEG_MIME
 import com.dgmltn.markit.data.image.PNG_MIME
+import com.dgmltn.markit.data.image.PhotoCopies
 import com.dgmltn.markit.data.image.decodeUpright
 import com.dgmltn.markit.data.redacted
 import com.dgmltn.markit.data.render.BlurredPhoto
@@ -49,13 +49,15 @@ internal constructor(
     context: Context,
     private val renderer: MarkRenderer,
     private val cache: ShareCache,
+    private val copies: PhotoCopies,
     private val newCanvas: (Bitmap) -> Canvas,
 ) : ImageExporter {
     constructor(
         context: Context,
         renderer: MarkRenderer,
         cache: ShareCache,
-    ) : this(context, renderer, cache, ::Canvas)
+        copies: PhotoCopies,
+    ) : this(context, renderer, cache, copies, ::Canvas)
 
     private val resolver = context.applicationContext.contentResolver
 
@@ -94,7 +96,7 @@ internal constructor(
     ): ExportedImage =
         withContext(Dispatchers.IO) {
             val source =
-                decodeUpright(resolver, Uri.parse(doc.source.uri), FULL_RESOLUTION, sampleSize)
+                decodeUpright(resolver, copies.uriFor(doc.source), FULL_RESOLUTION, sampleSize)
             val output =
                 try {
                     draw(doc, source, shrink)

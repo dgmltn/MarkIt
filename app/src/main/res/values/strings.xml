@@ -84,6 +84,7 @@
     <string name="metadata_removed">Location and camera info removed</string>
     <string name="save_to_photos">Save to Photos</string>
     <string name="saved">Saved</string>
+    <string name="saved_to_photos">Saved to Photos</string>
     <string name="copy">Copy</string>
     <string name="copied">Copied</string>
     <string name="original_untouched">Your original photo stays untouched.</string>
@@ -94,4 +95,11 @@
     <string name="retry">Retry</string>
     <string name="source_unreadable">The original photo can no longer be read.</string>
     <string name="pick_another_photo">Pick another photo</string>
+
+    <string name="last_edit">Last edit</string>
+    <string name="your_last_edit">Your last edit</string>
+    <string name="still_editable">Your marks are still editable.</string>
+    <string name="pick_up_where_you_left_off">Pick up where you left off?</string>
+    <string name="shared">Shared</string>
+    <string name="exported_on">%1$s · %2$s</string>
 </resources>

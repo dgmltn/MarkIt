@@ -80,9 +80,15 @@ object MarkItIcons {
             "M16 6l-4-4-4 4",
             "M12 2v13",
         )
-    val Check = icon("Check", HEAVY_STROKE, "M20 6L9 17l-5-5")
     val Crop = icon("Crop", "M6 2v14a2 2 0 0 0 2 2h14", "M2 6h14a2 2 0 0 1 2 2v14")
     val Pen = icon("Pen", "M12 20h9", "M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z")
+    val Photo =
+        icon(
+            "Photo",
+            "M6 3h12a3 3 0 0 1 3 3v12a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3z",
+            "M7.4 9a1.6 1.6 0 1 0 3.2 0a1.6 1.6 0 1 0-3.2 0",
+            "M21 15l-5-5L5 21",
+        )
     val Arrow = icon("Arrow", "M5 19L19 5", "M9 5h10v10")
     val Text = icon("Text", "M4 7V5h16v2", "M12 5v14", "M9 19h6")
     val Sticker = icon("Sticker", CIRCLE_R9, "M8 14s1.5 2 4 2 4-2 4-2", "M9 9h.01M15 9h.01")
@@ -102,13 +108,23 @@ object MarkItIcons {
     val StartHeadOpen = icon("StartHeadOpen", "M5 12h14", "M11 6l-6 6 6 6")
     val StartHeadNone = icon("StartHeadNone", "M5 12h14", "M5 8v8")
     val StartHeadFilledReversed =
-        icon("StartHeadFilledReversed", "M12 12h7", FILLED_LEFT_REVERSED, filled = FILLED_LEFT_REVERSED)
+        icon(
+            "StartHeadFilledReversed",
+            "M12 12h7",
+            FILLED_LEFT_REVERSED,
+            filled = FILLED_LEFT_REVERSED,
+        )
     val StartHeadOpenReversed = icon("StartHeadOpenReversed", "M11 12h8", "M5 6l6 6-6 6")
     val EndHeadFilled = icon("EndHeadFilled", "M5 12h7", FILLED_RIGHT, filled = FILLED_RIGHT)
     val EndHeadOpen = icon("EndHeadOpen", "M5 12h14", "M13 6l6 6-6 6")
     val EndHeadNone = icon("EndHeadNone", "M5 12h14", "M19 8v8")
     val EndHeadFilledReversed =
-        icon("EndHeadFilledReversed", "M5 12h7", FILLED_RIGHT_REVERSED, filled = FILLED_RIGHT_REVERSED)
+        icon(
+            "EndHeadFilledReversed",
+            "M5 12h7",
+            FILLED_RIGHT_REVERSED,
+            filled = FILLED_RIGHT_REVERSED,
+        )
     val EndHeadOpenReversed = icon("EndHeadOpenReversed", "M5 12h8", "M19 6l-6 6 6 6")
     val FlipSticker = icon("FlipSticker", MIRROR_AXIS, MIRROR_LEFT, MIRROR_RIGHT)
 

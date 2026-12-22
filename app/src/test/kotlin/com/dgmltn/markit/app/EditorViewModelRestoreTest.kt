@@ -2,6 +2,8 @@ package com.dgmltn.markit.app
 
 import com.dgmltn.markit.domain.editor.EditorIntent
 import com.dgmltn.markit.domain.model.ImageRef
+import com.dgmltn.markit.domain.ports.ExportKind
+import com.dgmltn.markit.domain.ports.ExportStamp
 import com.dgmltn.markit.domain.ports.ImageUnreadableException
 import java.io.IOException
 import kotlin.test.Test
@@ -10,6 +12,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.days
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
@@ -20,10 +23,6 @@ import kotlinx.coroutines.test.runTest
 internal class EditorViewModelRestoreTest : EditorViewModelTestBase() {
     private val other = ImageRef("content://other")
     private val edited = blank.copy(marks = listOf(stroke))
-
-    @Test
-    fun aFreshLaunchAfterSharingToAChosenTargetPicksAPhotoAndForgetsTheEdit() =
-        runTest(dispatcher) { assertFreshLaunchPicksAfter(EditorIntent.ShareNow) }
 
     @Test
     fun aFreshLaunchAfterACancelledShareRestoresTheEdit() =
@@ -73,12 +72,36 @@ internal class EditorViewModelRestoreTest : EditorViewModelTestBase() {
         }
 
     @Test
-    fun aFreshLaunchAfterSavingToPhotosPicksAPhotoAndForgetsTheEdit() =
-        runTest(dispatcher) { assertFreshLaunchPicksAfter(EditorIntent.SaveToPhotos) }
+    fun anEditUndoneBackToItsSaveKeepsItsStamp() =
+        runTest(dispatcher) {
+            val store = FakeDocumentStore()
+            val vm = openedViewModel(store)
+            drawStroke(vm)
+            share(vm, EditorIntent.SaveToPhotos)
+            vm.onIntent(EditorIntent.DismissSheet)
+            drawStroke(vm)
+            runCurrent()
+            assertNull(store.stored()?.stamp)
+
+            vm.onIntent(EditorIntent.Undo)
+            runCurrent()
+
+            assertEquals(ExportStamp(ExportKind.Saved, now), store.stored()?.stamp)
+        }
 
     @Test
-    fun aFreshLaunchAfterCopyingPicksAPhotoAndForgetsTheEdit() =
-        runTest(dispatcher) { assertFreshLaunchPicksAfter(EditorIntent.CopyImage) }
+    fun aRestoredExportUndoneBackToKeepsItsStamp() =
+        runTest(dispatcher) {
+            val stamp = ExportStamp(ExportKind.Copied, now - 3.days)
+            val store = FakeDocumentStore(edited, exported = true, stamp = stamp)
+            val restored = launched(store, freshLaunch = false)
+            drawStroke(restored)
+
+            restored.onIntent(EditorIntent.Undo)
+            runCurrent()
+
+            assertEquals(stamp, store.stored()?.stamp)
+        }
 
     @Test
     fun aFreshLaunchRestoresAnEditChangedSinceItsExport() =
@@ -528,29 +551,6 @@ internal class EditorViewModelRestoreTest : EditorViewModelTestBase() {
             assertEquals(1, asking.editor.document.marks.size)
             assertEquals(other, asking.incoming)
         }
-
-    /**
-     * Exports an edit through [action], choosing a target when it shares; a fresh launch then picks
-     * and releases the photo.
-     */
-    private fun TestScope.assertFreshLaunchPicksAfter(action: EditorIntent) {
-        val store = FakeDocumentStore()
-        val sharer = FakeSharer()
-        val vm = openedViewModel(store, SharePorts(sharer = sharer))
-        drawStroke(vm)
-        share(vm, action)
-        sharer.choose()
-        runCurrent()
-        val access = FakePhotoAccess()
-        val next = viewModel(FakeImageSource { decoded }, store, access = access)
-
-        next.start(incoming = null, freshLaunch = true)
-        runCurrent()
-
-        assertEquals(ScreenState.Picking, next.state.value)
-        assertEquals(listOf(ref), access.released)
-        assertNull(store.stored())
-    }
 
     private fun TestScope.assertTransientFailureKeepsTheEdit(freshLaunch: Boolean) {
         val store = FakeDocumentStore(edited)

@@ -19,6 +19,8 @@ import com.dgmltn.markit.domain.model.StrokeMark
 import com.dgmltn.markit.domain.model.TextMark
 import com.dgmltn.markit.domain.model.TextStyleKind
 import com.dgmltn.markit.domain.model.withCover
+import com.dgmltn.markit.domain.ports.ExportKind
+import com.dgmltn.markit.domain.ports.ExportStamp
 import com.dgmltn.markit.domain.ports.StoredEdit
 import java.io.File
 import java.io.IOException
@@ -29,6 +31,8 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
+import kotlin.time.Instant
 import kotlinx.coroutines.test.runTest
 
 class FileDocumentStoreTest {
@@ -53,6 +57,57 @@ class FileDocumentStoreTest {
         store.save(StoredEdit(document, exported = true))
 
         assertEquals(StoredEdit(document, exported = true), store.load())
+    }
+
+    @Test
+    fun anExportStampSurvivesAReload() = runTest {
+        for (kind in ExportKind.entries) {
+            val edit =
+                StoredEdit(
+                    document,
+                    exported = true,
+                    stamp = ExportStamp(kind, Instant.parse("2026-12-21T12:00:00.123Z")),
+                )
+
+            store.save(edit)
+
+            assertEquals(edit, store.load())
+        }
+    }
+
+    @Test
+    fun anExportedEditFromAnEarlierBuildLoadsWithNoStamp() = runTest {
+        file.writeText(storedExport(""""exported":true"""))
+
+        val stored = store.load()
+
+        assertEquals(true, stored?.exported)
+        assertNull(stored?.stamp)
+    }
+
+    @Test
+    fun anUnknownExportKindLoadsWithNoStamp() = runTest {
+        file.writeText(
+            storedExport(""""exported":true,"exportedAs":"printed","exportedAt":1797854400000"""),
+        )
+
+        val stored = store.load()
+
+        assertEquals(true, stored?.exported)
+        assertNull(stored?.stamp)
+        assertTrue(file.exists())
+    }
+
+    @Test
+    fun anExportTimeThatIsNoNumberLoadsWithNoStamp() = runTest {
+        file.writeText(
+            storedExport(""""exported":true,"exportedAs":"saved","exportedAt":{"day":1}"""),
+        )
+
+        val stored = store.load()
+
+        assertEquals(true, stored?.exported)
+        assertNull(stored?.stamp)
     }
 
     @Test
@@ -149,6 +204,11 @@ class FileDocumentStoreTest {
             (store.load()?.document?.marks?.single() as StickerMark).content,
         )
     }
+
+    /** A stored document with no marks and the [keys] of its export beside its own. */
+    private fun storedExport(keys: String) =
+        """{"source":"content://photo","transform":{"crop":{"center":{"x":200.0,"y":150.0},""" +
+            """"width":400.0,"height":300.0}},"marks":[],$keys}"""
 
     /** A document as an earlier build wrote it, holding one sticker of [content]. */
     private fun storedSticker(content: String) =

@@ -116,19 +116,17 @@ fun ShareSheetContent(
             modifier = Modifier.padding(top = 12.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            val saved = share.save == ActionStatus.Done
             SheetButton(
-                icon = if (saved) MarkItIcons.Check else MarkItIcons.Download,
-                label = if (saved) R.string.saved else R.string.save_to_photos,
+                icon = MarkItIcons.Download,
+                label = R.string.save_to_photos,
                 onClick = onSave,
                 busy = exporting || share.save == ActionStatus.Working,
                 enabled = exported,
                 modifier = Modifier.weight(1f),
             )
-            val copied = share.copy == ActionStatus.Done
             SheetButton(
-                icon = if (copied) MarkItIcons.Check else MarkItIcons.Copy,
-                label = if (copied) R.string.copied else R.string.copy,
+                icon = MarkItIcons.Copy,
+                label = R.string.copy,
                 onClick = onCopy,
                 busy = exporting || share.copy == ActionStatus.Working,
                 enabled = exported,
@@ -219,20 +217,6 @@ private fun Preview_ShareSheetContent_Exporting() {
 @Composable
 private fun Preview_ShareSheetContent_Ready() {
     MarkItPreview(padding = 0.dp) { ShareSheetContent(ShareState(export = ActionStatus.Done)) }
-}
-
-@Preview
-@Composable
-private fun Preview_ShareSheetContent_SavedAndCopied() {
-    MarkItPreview(padding = 0.dp) {
-        ShareSheetContent(
-            ShareState(
-                export = ActionStatus.Done,
-                save = ActionStatus.Done,
-                copy = ActionStatus.Done,
-            ),
-        )
-    }
 }
 
 @Preview

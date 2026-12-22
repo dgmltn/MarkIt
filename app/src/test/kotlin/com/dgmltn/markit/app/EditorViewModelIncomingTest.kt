@@ -270,6 +270,41 @@ internal class EditorViewModelIncomingTest : EditorViewModelTestBase() {
         }
 
     @Test
+    fun aPhotoHandedOverAtLaunchSkipsTheLastEdit() =
+        runTest(dispatcher) {
+            val incoming = ImageRef("content://incoming")
+            val loaded = mutableListOf<ImageRef>()
+            val store = FakeDocumentStore(blank.copy(marks = listOf(stroke)), exported = true)
+            val source = FakeImageSource {
+                loaded += it
+                decoded.copy(ref = it)
+            }
+            val vm = viewModel(source, store)
+
+            vm.start(incoming = incoming, freshLaunch = true)
+            runCurrent()
+
+            assertEquals(incoming, vm.editor.document.source)
+            assertEquals(listOf(incoming), loaded)
+        }
+
+    @Test
+    fun aPhotoHandedOverOverTheLastEditOpensAtOnce() =
+        runTest(dispatcher) {
+            val incoming = ImageRef("content://incoming")
+            val store = FakeDocumentStore(blank.copy(marks = listOf(stroke)), exported = true)
+            val vm = viewModel(FakeImageSource { decoded.copy(ref = it) }, store)
+            vm.start(incoming = null, freshLaunch = true)
+            runCurrent()
+            assertIs<ScreenState.LastEdit>(vm.state.value)
+
+            vm.receive(incoming)
+            runCurrent()
+
+            assertEquals(incoming, vm.editor.document.source)
+        }
+
+    @Test
     fun aPhotoWaitingOnACleanRestoredEditOpensWithoutAsking() =
         runTest(dispatcher) {
             val incoming = ImageRef("content://incoming")

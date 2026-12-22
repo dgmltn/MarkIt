@@ -13,34 +13,32 @@ private val log = Logger.withTag("ShareCache")
 
 /**
  * Exported files waiting to be saved, shared or copied, in `cacheDir/share`. An export that
- * finishes is [adopt]ed, which deletes the exports made before it, except the one last put on the
- * clipboard, whose URI another app may still paste after this app has closed. A file still being
- * written is never deleted, so an export cancelled part way cannot take a newer one with it. The
- * clipboard choice is written to disk in [scope].
+ * finishes is [adopt]ed, which deletes the exports made before it, except the ones last shared and
+ * last put on the clipboard, which another app may still read after this app has closed. A file
+ * still being written is never deleted, so an export cancelled part way cannot take a newer one
+ * with it. The clipboard choice is written to disk in [scope].
  */
 class ShareCache(context: Context, private val scope: CoroutineScope) {
-    val directory = File(context.applicationContext.cacheDir, DIRECTORY)
+    private val cacheDir = context.applicationContext.cacheDir
+    val directory = File(cacheDir, DIRECTORY)
 
-    /** The name of the file last put on the clipboard; outside [directory], so never shared. */
-    private val onClipboard = File(context.applicationContext.cacheDir, ON_CLIPBOARD)
+    private val onClipboard = KeptName(File(cacheDir, ON_CLIPBOARD))
+    private val sent = KeptName(File(cacheDir, SENT))
 
     private val lock = Any()
     private var leftoversCleared = false
-    private var clipboardName: String? = null
-    private var clipboardNameRead = false
 
     /** The order this run made its files in; a file not in it is from an earlier run. */
     private val made = mutableMapOf<String, Long>()
     private var lastMade = 0L
     private val writing = mutableSetOf<String>()
 
-    /** Deletes every file, including those this run has made and the one on the clipboard. */
+    /** Deletes every file, including those this run has made and the kept ones. */
     fun clear() {
         synchronized(lock) {
             directory.listFiles()?.forEach { it.deleteRecursively() }
-            onClipboard.delete()
-            clipboardName = null
-            clipboardNameRead = true
+            onClipboard.clear()
+            sent.clear()
             made.clear()
             writing.clear()
             leftoversCleared = true
@@ -48,9 +46,9 @@ class ShareCache(context: Context, private val scope: CoroutineScope) {
     }
 
     /**
-     * Deletes the files earlier runs of the app left behind, but for the one last put on the
-     * clipboard. Once this run has made a file it does nothing, so it can never delete an export in
-     * use. Blocks on the disk.
+     * Deletes the files earlier runs of the app left behind, but for the ones last shared and last
+     * put on the clipboard. Once this run has made a file it does nothing, so it can never delete
+     * an export in use. Blocks on the disk.
      */
     fun clearLeftovers() {
         synchronized(lock) {
@@ -78,7 +76,7 @@ class ShareCache(context: Context, private val scope: CoroutineScope) {
 
     /**
      * Takes [file] as the current export: it is written, and every export made before it is deleted
-     * but the one on the clipboard. Blocks on the disk.
+     * but the ones last shared and copied. Blocks on the disk.
      */
     fun adopt(file: File) {
         synchronized(lock) {
@@ -100,52 +98,73 @@ class ShareCache(context: Context, private val scope: CoroutineScope) {
      * Keeps [file] through later exports and the next start of the app, as it is on the clipboard.
      */
     fun putOnClipboard(file: File) {
-        synchronized(lock) {
-            clipboardName = file.name
-            clipboardNameRead = true
-        }
-        scope.launch { writeClipboardName() }
+        synchronized(lock) { onClipboard.name = file.name }
+        scope.launch { synchronized(lock) { onClipboard.write() } }
     }
 
-    private fun writeClipboardName() {
+    /**
+     * Keeps [file] through later exports and the next start of the app, as another app is about to
+     * read it. Blocks on the disk, since this app may be gone once the other one opens.
+     */
+    fun putOnShare(file: File) {
         synchronized(lock) {
-            try {
-                onClipboard.writeText(clipboardName ?: return)
-            } catch (e: IOException) {
-                log.w { "Could not remember the copied export: ${e::class.simpleName}" }
-            }
+            sent.name = file.name
+            sent.write()
         }
     }
 
     /** Deletes the files made before [order] and those of earlier runs, but not the kept ones. */
     private fun deleteMadeBefore(order: Long) {
-        val kept = clipboardFileName()
+        val kept = setOf(onClipboard.name, sent.name)
         directory
             .listFiles()
-            ?.filter { it.name != kept && it.name !in writing && (made[it.name] ?: 0L) < order }
+            ?.filter { it.name !in kept && it.name !in writing && (made[it.name] ?: 0L) < order }
             ?.forEach {
                 it.deleteRecursively()
                 made -= it.name
             }
     }
 
-    private fun clipboardFileName(): String? {
-        if (!clipboardNameRead) {
-            clipboardName =
-                try {
-                    onClipboard.takeIf { it.isFile }?.readText()
-                } catch (e: IOException) {
-                    log.w { "Could not read which export was copied: ${e::class.simpleName}" }
-                    null
-                }
-            clipboardNameRead = true
-        }
-        return clipboardName
-    }
-
     internal companion object {
         const val DIRECTORY = "share"
         private const val ON_CLIPBOARD = "share-clipboard"
+        private const val SENT = "share-sent"
         private val TIMESTAMP = DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss")
     }
+}
+
+/** The name of an export to keep, remembered in [file] between runs. Not thread-safe. */
+private class KeptName(private val file: File) {
+    private var known = false
+
+    var name: String? = null
+        get() {
+            if (!known) name = read()
+            return field
+        }
+        set(value) {
+            field = value
+            known = true
+        }
+
+    fun write() {
+        try {
+            file.writeText(name ?: return)
+        } catch (e: IOException) {
+            log.w { "Could not remember an export to keep: ${e::class.simpleName}" }
+        }
+    }
+
+    fun clear() {
+        name = null
+        file.delete()
+    }
+
+    private fun read(): String? =
+        try {
+            file.takeIf { it.isFile }?.readText()
+        } catch (e: IOException) {
+            log.w { "Could not read which export to keep: ${e::class.simpleName}" }
+            null
+        }
 }

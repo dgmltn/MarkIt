@@ -10,18 +10,21 @@ import com.dgmltn.markit.domain.editor.ShareState
 import com.dgmltn.markit.domain.editor.Tool
 import com.dgmltn.markit.domain.geometry.Point
 import com.dgmltn.markit.domain.model.ImageRef
+import com.dgmltn.markit.domain.ports.Clipboard
 import com.dgmltn.markit.domain.ports.ExportFailedException
+import com.dgmltn.markit.domain.ports.ExportKind
+import com.dgmltn.markit.domain.ports.ExportedImage
 import com.dgmltn.markit.domain.ports.ImageUnreadableException
+import com.dgmltn.markit.domain.ports.SavedUri
 import java.io.IOException
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
-import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 
@@ -207,7 +210,6 @@ internal class EditorViewModelShareTest : EditorViewModelTestBase() {
             vm.onIntent(EditorIntent.SaveToPhotos)
             vm.onIntent(EditorIntent.SaveToPhotos)
             runCurrent()
-            advanceTimeBy(3.seconds)
             vm.onIntent(EditorIntent.SaveToPhotos)
             runCurrent()
 
@@ -230,7 +232,7 @@ internal class EditorViewModelShareTest : EditorViewModelTestBase() {
         }
 
     @Test
-    fun aSuccessfulSaveMakesTheDocumentCleanAndShowsSavedForTwoSeconds() =
+    fun aSuccessfulSaveMakesTheDocumentClean() =
         runTest(dispatcher) {
             val vm = openedViewModel()
             drawStroke(vm)
@@ -240,10 +242,190 @@ internal class EditorViewModelShareTest : EditorViewModelTestBase() {
 
             assertFalse(vm.editor.isDirty)
             assertEquals(ActionStatus.Done, vm.editor.share.save)
-            advanceTimeBy(1.9.seconds)
-            assertEquals(ActionStatus.Done, vm.editor.share.save)
-            advanceTimeBy(0.2.seconds)
-            assertEquals(ActionStatus.Idle, vm.editor.share.save)
+        }
+
+    @Test
+    fun aPickedShareTargetFinishes() =
+        runTest(dispatcher) {
+            val sharer = FakeSharer()
+            val vm = openedViewModel(ports = SharePorts(sharer = sharer))
+            share(vm, EditorIntent.ShareNow)
+            assertNull(vm.finished.value)
+
+            sharer.choose()
+            runCurrent()
+
+            assertEquals(ExportKind.Shared, vm.finished.value)
+        }
+
+    @Test
+    fun aSaveFinishes() =
+        runTest(dispatcher) {
+            val vm = openedViewModel()
+
+            share(vm, EditorIntent.SaveToPhotos)
+
+            assertEquals(ExportKind.Saved, vm.finished.value)
+        }
+
+    @Test
+    fun aCopyFinishes() =
+        runTest(dispatcher) {
+            val vm = openedViewModel()
+
+            share(vm, EditorIntent.CopyImage)
+
+            assertEquals(ExportKind.Copied, vm.finished.value)
+        }
+
+    @Test
+    fun aFailedSaveDoesNotFinish() =
+        runTest(dispatcher) {
+            val vm =
+                openedViewModel(ports = SharePorts(saver = FakeSaver { throw IOException("Full") }))
+
+            share(vm, EditorIntent.SaveToPhotos)
+
+            assertNull(vm.finished.value)
+        }
+
+    @Test
+    fun aFailedCopyDoesNotFinish() =
+        runTest(dispatcher) {
+            val refusing =
+                object : Clipboard {
+                    override fun copy(img: ExportedImage): Unit = throw SecurityException("Refused")
+                }
+            val vm = openedViewModel(ports = SharePorts(clipboard = refusing))
+
+            share(vm, EditorIntent.CopyImage)
+
+            assertEquals(ActionStatus.Failed, vm.editor.share.copy)
+            assertNull(vm.finished.value)
+        }
+
+    @Test
+    fun aSaveThatEndsAfterTheSheetWasDismissedStoresTheExportButDoesNotFinish() =
+        runTest(dispatcher) {
+            val gate = CompletableDeferred<Unit>()
+            val store = FakeDocumentStore()
+            val saver = FakeSaver {
+                gate.await()
+                SavedUri("content://saved")
+            }
+            val vm = openedViewModel(store, SharePorts(saver = saver))
+            drawStroke(vm)
+            share(vm, EditorIntent.SaveToPhotos)
+            vm.onIntent(EditorIntent.DismissSheet)
+
+            gate.complete(Unit)
+            runCurrent()
+
+            assertEquals(true, store.stored()?.exported)
+            assertNull(vm.finished.value)
+        }
+
+    @Test
+    fun aCopyDuringASaveFinishesOnlyOnceTheSaveHas() =
+        runTest(dispatcher) {
+            val gate = CompletableDeferred<Unit>()
+            val vm = openedViewModel(ports = SharePorts(saver = gatedSaver(gate)))
+            share(vm, EditorIntent.SaveToPhotos)
+
+            vm.onIntent(EditorIntent.CopyImage)
+            runCurrent()
+            assertNull(vm.finished.value)
+
+            gate.complete(Unit)
+            runCurrent()
+            assertEquals(ExportKind.Saved, vm.finished.value)
+        }
+
+    @Test
+    fun aTargetPickedDuringASaveFinishesOnlyOnceTheSaveHas() =
+        runTest(dispatcher) {
+            val gate = CompletableDeferred<Unit>()
+            val sharer = FakeSharer()
+            val vm = openedViewModel(ports = SharePorts(saver = gatedSaver(gate), sharer = sharer))
+            share(vm, EditorIntent.SaveToPhotos)
+            vm.onIntent(EditorIntent.ShareNow)
+
+            sharer.choose()
+            runCurrent()
+            assertNull(vm.finished.value)
+
+            gate.complete(Unit)
+            runCurrent()
+            assertEquals(ExportKind.Saved, vm.finished.value)
+        }
+
+    @Test
+    fun aSaveThatFailsAfterACopyStaysToShowItsError() =
+        runTest(dispatcher) {
+            val gate = CompletableDeferred<Unit>()
+            val saver = FakeSaver {
+                gate.await()
+                throw IOException("Full")
+            }
+            val vm = openedViewModel(ports = SharePorts(saver = saver))
+            share(vm, EditorIntent.SaveToPhotos)
+            vm.onIntent(EditorIntent.CopyImage)
+
+            gate.complete(Unit)
+            runCurrent()
+
+            assertNull(vm.finished.value)
+            assertEquals(ActionStatus.Failed, vm.editor.share.save)
+        }
+
+    @Test
+    fun aSaveThatEndsBehindTheSystemShareSheetLeavesItToThePick() =
+        runTest(dispatcher) {
+            val gate = CompletableDeferred<Unit>()
+            val sharer = FakeSharer()
+            val vm = openedViewModel(ports = SharePorts(saver = gatedSaver(gate), sharer = sharer))
+            share(vm, EditorIntent.SaveToPhotos)
+            vm.onIntent(EditorIntent.ShareNow)
+
+            gate.complete(Unit)
+            runCurrent()
+            assertNull(vm.finished.value)
+
+            sharer.choose()
+            runCurrent()
+            assertEquals(ExportKind.Shared, vm.finished.value)
+        }
+
+    @Test
+    fun aSaveAfterBackingOutOfTheSystemShareSheetFinishes() =
+        runTest(dispatcher) {
+            val vm = openedViewModel()
+            share(vm, EditorIntent.ShareNow)
+
+            vm.onResumed()
+            vm.onIntent(EditorIntent.SaveToPhotos)
+            runCurrent()
+
+            assertEquals(ExportKind.Saved, vm.finished.value)
+        }
+
+    private fun gatedSaver(gate: CompletableDeferred<Unit>) = FakeSaver {
+        gate.await()
+        SavedUri("content://saved")
+    }
+
+    @Test
+    fun finishingLeavesTheExportedEditStored() =
+        runTest(dispatcher) {
+            val store = FakeDocumentStore()
+            val vm = openedViewModel(store)
+            drawStroke(vm)
+
+            share(vm, EditorIntent.SaveToPhotos)
+
+            assertEquals(ExportKind.Saved, vm.finished.value)
+            assertEquals(1, store.stored()?.document?.marks?.size)
+            assertEquals(true, store.stored()?.exported)
         }
 
     @Test
@@ -280,7 +462,7 @@ internal class EditorViewModelShareTest : EditorViewModelTestBase() {
         }
 
     @Test
-    fun backingOutOfTheSystemShareSheetLeavesTheDocumentDirty() =
+    fun backingOutOfTheSystemShareSheetDoesNotFinish() =
         runTest(dispatcher) {
             val store = FakeDocumentStore()
             val vm = openedViewModel(store)
@@ -290,6 +472,7 @@ internal class EditorViewModelShareTest : EditorViewModelTestBase() {
             vm.onIntent(EditorIntent.DismissSheet)
             runCurrent()
 
+            assertNull(vm.finished.value)
             assertTrue(vm.editor.isDirty)
             assertEquals(false, store.stored()?.exported)
         }
@@ -332,7 +515,7 @@ internal class EditorViewModelShareTest : EditorViewModelTestBase() {
         }
 
     @Test
-    fun copyingPutsTheExportOnTheClipboardAndShowsCopiedForTwoSeconds() =
+    fun copyingPutsTheExportOnTheClipboard() =
         runTest(dispatcher) {
             val clipboard = FakeClipboard()
             val vm = openedViewModel(ports = SharePorts(clipboard = clipboard))
@@ -343,8 +526,6 @@ internal class EditorViewModelShareTest : EditorViewModelTestBase() {
             assertEquals(listOf(exportedImage(vm.editor.document)), clipboard.copied)
             assertEquals(ActionStatus.Done, vm.editor.share.copy)
             assertFalse(vm.editor.isDirty)
-            advanceTimeBy(2.1.seconds)
-            assertEquals(ActionStatus.Idle, vm.editor.share.copy)
         }
 
     @Test

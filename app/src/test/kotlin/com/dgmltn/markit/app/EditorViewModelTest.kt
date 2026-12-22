@@ -13,6 +13,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 
@@ -34,6 +35,59 @@ internal class EditorViewModelTest : EditorViewModelTestBase() {
             val editing = assertIs<ScreenState.Editing>(vm.state.value)
             assertEquals(fullSize, editing.editor.imageSize)
             assertEquals(decoded, editing.image)
+        }
+
+    @Test
+    fun openingAPhotoKeepsItBeforeLoadingIt() =
+        runTest(dispatcher) {
+            val access = FakePhotoAccess()
+            var keptAtLoad = emptyList<ImageRef>()
+            val source = FakeImageSource {
+                keptAtLoad = access.kept.toList()
+                decoded
+            }
+
+            viewModel(source, access = access).open(ref)
+            runCurrent()
+
+            assertEquals(listOf(ref), keptAtLoad)
+        }
+
+    @Test
+    fun theStoredEditsPhotoIsKeptWhileItsReplacementOpens() =
+        runTest(dispatcher) {
+            val access = FakePhotoAccess()
+            val vm =
+                viewModel(FakeImageSource { decoded }, FakeDocumentStore(blank), access = access)
+
+            vm.open(ImageRef("content://other"))
+            runCurrent()
+
+            assertEquals(listOf<ImageRef?>(ref), access.keptBesides)
+        }
+
+    @Test
+    fun anOpenReplacedDuringItsCopyReleasesThatPhoto() =
+        runTest(dispatcher) {
+            var copyCancelled = false
+            val access = FakePhotoAccess { photo ->
+                if (photo == ref) {
+                    try {
+                        awaitCancellation()
+                    } finally {
+                        copyCancelled = true
+                    }
+                }
+            }
+            val vm = viewModel(FakeImageSource { decoded }, access = access)
+            vm.open(ref)
+            runCurrent()
+
+            vm.open(ImageRef("content://other"))
+            runCurrent()
+
+            assertTrue(copyCancelled)
+            assertEquals(listOf(ref), access.released)
         }
 
     @Test

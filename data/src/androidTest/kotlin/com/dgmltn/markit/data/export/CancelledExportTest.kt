@@ -34,6 +34,7 @@ class CancelledExportTest {
             fixtures.context,
             MarkRenderer(StickerBitmapFactory()),
             fixtures.shareCache,
+            fixtures.copies,
         ) { output ->
             if (renders.getAndIncrement() == 0) WaitingCanvas(output) else Canvas(output)
         }

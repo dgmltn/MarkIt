@@ -9,11 +9,23 @@ import com.dgmltn.markit.domain.ports.PhotoAccess
 
 private val log = Logger.withTag("AndroidPhotoAccess")
 
-/** Releases the read access kept with `takePersistableUriPermission`. */
-class AndroidPhotoAccess(context: Context) : PhotoAccess {
+/**
+ * Keeps a copy of a photo, and releases it along with the read access kept with
+ * `takePersistableUriPermission`.
+ */
+class AndroidPhotoAccess(context: Context, private val copies: PhotoCopies) : PhotoAccess {
     private val resolver = context.applicationContext.contentResolver
 
+    override suspend fun keep(ref: ImageRef, besides: ImageRef?) {
+        copies.make(ref, besides)
+    }
+
+    override fun keepOnly(ref: ImageRef?) {
+        copies.keepOnly(ref)
+    }
+
     override fun release(ref: ImageRef) {
+        copies.delete(ref)
         try {
             resolver.releasePersistableUriPermission(
                 Uri.parse(ref.uri),
